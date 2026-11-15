@@ -12,6 +12,8 @@ export type AdminChapter = {
 
 type ChapterManagerTitle = Pick<MangaTitle, 'id' | 'slug' | 'name'>;
 
+const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+
 export function ChapterManager({ title, onClose, onAddChapter, basePath = 'admin', authorSubmitted = false }: {
   title: ChapterManagerTitle | null; onClose: () => void; onAddChapter: (title: ChapterManagerTitle) => void; basePath?: 'admin' | 'author'; authorSubmitted?: boolean;
 }) {
@@ -53,7 +55,7 @@ export function ChapterManager({ title, onClose, onAddChapter, basePath = 'admin
   });
   const uploadProps: UploadProps = {
     multiple: true,
-    beforeUpload: (file) => { if (!pageFileIds.current.has(file.uid) && pageFileIds.current.size >= 30) { message.error('За одну загрузку можно выбрать не более 30 страниц. Загрузи их несколькими партиями.'); return Upload.LIST_IGNORE; } pageFileIds.current.add(file.uid); setPages((old) => old.some((item) => item.uid === file.uid) ? old : [...old, file]); return false; },
+    beforeUpload: (file) => { if (!pageFileIds.current.has(file.uid) && pageFileIds.current.size >= 30) { message.error('За одну загрузку можно выбрать не более 30 страниц. Загрузи их несколькими партиями.'); return Upload.LIST_IGNORE; } pageFileIds.current.add(file.uid); setPages((old) => old.some((item) => item.uid === file.uid) ? old : [...old, file].sort((a, b) => collator.compare(a.name, b.name))); return false; },
     onRemove: (file) => { pageFileIds.current.delete(file.uid); setPages((old) => old.filter((item) => item.uid !== file.uid)); return true; },
     accept: 'image/jpeg,image/png,image/webp,image/avif',
   };

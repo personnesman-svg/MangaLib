@@ -43,11 +43,12 @@ api.interceptors.response.use(
       config._mangaCsrfRetry = true;
       try {
         await csrf();
-        return await api.request(config);
       } catch {
         // Возвращаем исходный 419, если обновить cookie не удалось; бесконечного цикла повторов нет.
         return Promise.reject(error);
       }
+      // Ошибку повторного запроса не маскируем исходным 419: она проходит обычную обработку интерсептора.
+      return api.request(config);
     }
 
     if (status === 401 && config && !isSessionBootstrapRequest(requestUrl) && typeof window !== 'undefined') {

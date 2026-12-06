@@ -38,6 +38,11 @@ jobs:
           ref: debug-and-fix
           fetch-depth: 0
 
+      - name: Prepare local Laravel environment for tests
+        working-directory: backend
+        run: cp .env.example .env
+
+
       - name: Set up PHP 8.4 and Composer
         uses: shivammathur/setup-php@v2
         with:

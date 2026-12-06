@@ -32,6 +32,11 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Prepare local Laravel environment for tests
+        working-directory: backend
+        run: cp .env.example .env
+
+
       - name: Set up PHP 8.4
         uses: shivammathur/setup-php@v2
         with:

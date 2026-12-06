@@ -10,6 +10,7 @@ import type { UploadProps } from 'antd';
 import { PlusOutlined, UploadOutlined, EditOutlined, DeleteOutlined, BookOutlined, CheckOutlined, CloseOutlined } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import axios from 'axios';
+import type { AxiosProgressEvent } from 'axios';
 import { ChapterManager } from './ChapterManager';
 import { AuthorApplicationsPanel } from './AuthorApplicationsPanel';
 import { AdminCommentsPanel } from './AdminCommentsPanel';
@@ -89,7 +90,7 @@ export function AdminPage() {
     setUploadPercent(0);
     const uploadConfig = {
       timeout: 15 * 60 * 1000,
-      onUploadProgress: (event) => { if (event.total) setUploadPercent(Math.round((event.loaded / event.total) * 100)); },
+      onUploadProgress: (event: AxiosProgressEvent) => { if (event.total) setUploadPercent(Math.round((event.loaded / event.total) * 100)); },
     };
     if (editing) await api.post('/admin/titles/' + editing.id, body, uploadConfig);
     else await api.post('/admin/titles', body, uploadConfig);
@@ -112,7 +113,7 @@ export function AdminPage() {
     setUploadPercent(0);
     await api.post('/admin/titles/' + chapterModal.id + '/chapters', body, {
       timeout: 15 * 60 * 1000,
-      onUploadProgress: (event) => { if (event.total) setUploadPercent(Math.round((event.loaded / event.total) * 100)); },
+      onUploadProgress: (event: AxiosProgressEvent) => { if (event.total) setUploadPercent(Math.round((event.loaded / event.total) * 100)); },
     });
   }, onSuccess: async () => { message.success('Глава добавлена.'); const titleId = chapterModal?.id; const titleSlug = chapterModal?.slug; setChapterModal(null); setPages([]); pageFileIds.current.clear(); ignoredPageFileIds.current.clear(); setUploadPercent(0); chapterForm.resetFields(); await Promise.all([client.invalidateQueries({ queryKey: ['admin-titles'] }), client.invalidateQueries({ queryKey: ['titles'] }), ...(titleId ? [client.invalidateQueries({ queryKey: ['admin-chapters', titleId] })] : []), ...(titleSlug ? [client.invalidateQueries({ queryKey: ['title', titleSlug] })] : [])]); }, onError: (e) => setErrorText(apiError(e)) });
 

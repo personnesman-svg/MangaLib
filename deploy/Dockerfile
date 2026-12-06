@@ -1,10 +1,10 @@
 # Двухэтапная сборка frontend: Node создаёт статические файлы Vite, Nginx раздаёт их и проксирует API в отдельном конфиге.
-# AUDIT: INF-06 — используется npm install вместо npm ci, хотя package-lock.json присутствует.
+# FIXED: INF-06 — npm ci устанавливает ровно версии из package-lock.json.
 FROM node:22-alpine AS frontend-build
 WORKDIR /app
 COPY frontend/package*.json ./
 # Здесь зависимости ставятся из package.json; для воспроизводимой сборки должен применяться lock-файл (см. INF-06).
-RUN npm install
+RUN npm ci
 COPY frontend/ ./
 RUN npm run build
 

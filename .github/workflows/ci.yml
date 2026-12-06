@@ -1,0 +1,91 @@
+name: MangaLib CI
+
+on:
+  push:
+    branches:
+      - debug-and-fix
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: Backend checks
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up PHP 8.4
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+          extensions: mbstring, intl, pdo_mysql, pdo_sqlite, zip, bcmath, exif
+          coverage: none
+          tools: composer:v2
+
+      - name: Validate Composer manifest
+        working-directory: backend
+        run: composer validate --strict
+
+      - name: Install locked Composer dependencies
+        working-directory: backend
+        run: composer install --prefer-dist --no-interaction --no-progress
+
+      - name: Audit Composer dependencies
+        working-directory: backend
+        run: composer audit
+
+      - name: Run Laravel tests
+        working-directory: backend
+        run: php artisan test
+
+  frontend:
+    name: Frontend checks
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install exact npm dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: TypeScript project check
+        working-directory: frontend
+        run: npx tsc -b
+
+      - name: Build React SPA
+        working-directory: frontend
+        run: npm run build
+
+      - name: Audit production npm dependencies
+        working-directory: frontend
+        run: npm audit --omit=dev
+
+  docker:
+    name: Docker configuration and image build
+    runs-on: ubuntu-latest
+    needs:
+      - backend
+      - frontend
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Prepare local-only Compose variables
+        run: cp .env.example .env
+
+      - name: Validate Docker Compose configuration
+        run: docker compose config -q
+
+      - name: Build all images without cache
+        run: docker compose build --no-cache

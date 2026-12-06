@@ -15,11 +15,13 @@ use Illuminate\Support\Str;
 /** Регистрация общих сервисов и правил ограничения частоты запросов. */
 class AppServiceProvider extends ServiceProvider
 {
+    /** В проекте нет дополнительных singleton/binding: общие правила запросов регистрируются в boot(). */
     public function register(): void
     {
-        //
+        // Оставлено пустым намеренно; сюда добавляются только общеприложенческие container bindings.
     }
 
+    /** Регистрирует именованные rate limiters, на которые ссылаются auth-маршруты. */
     public function boot(): void
     {
         // Два независимых лимита затрудняют и массовый перебор с одного IP, и распределённый перебор одного email.

@@ -33,22 +33,36 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // Запрашивает /auth/me; при любой ошибке сбрасывает локального пользователя, чтобы UI не считал его вошедшим.
   const refresh = useCallback(async () => {
-    try { const { data } = await api.get<{ user: User }>('/auth/me'); setUser(data.user); }
-    catch { setUser(null); }
-    finally { setLoading(false); }
+    try {
+      const { data } = await api.get<{ user: User }>('/auth/me');
+      setUser(data.user);
+    } catch {
+      // Ошибка запроса означает, что клиент не может считать пользователя авторизованным.
+      setUser(null);
+    } finally {
+      setLoading(false);
+    }
   }, []);
   useEffect(() => { void refresh(); }, [refresh]);
   // Сначала получает CSRF-cookie, затем создаёт серверную cookie-сессию через POST /auth/login.
   const login = useCallback(async (credentials: { email: string; password: string; remember?: boolean }) => {
-    await csrf(); const { data } = await api.post<{ user: User }>('/auth/login', credentials); setUser(data.user);
+    await csrf();
+
+    const { data } = await api.post<{ user: User }>('/auth/login', credentials);
+    setUser(data.user);
   }, []);
   // Перед регистрацией получает CSRF-cookie; сервер создаёт пользователя и авторизует его в этой же сессии.
   const register = useCallback(async (values: { name: string; email: string; password: string; password_confirmation: string }) => {
-    await csrf(); const { data } = await api.post<{ user: User }>('/auth/register', values); setUser(data.user);
+    await csrf();
+
+    const { data } = await api.post<{ user: User }>('/auth/register', values);
+    setUser(data.user);
   }, []);
   // Выходит на сервере и только после успешного ответа очищает локальное состояние пользователя.
   const logout = useCallback(async () => {
-    await csrf(); await api.post('/auth/logout'); setUser(null);
+    await csrf();
+    await api.post('/auth/logout');
+    setUser(null);
   }, []);
   const value = useMemo(() => ({ user, loading, login, register, logout, refresh }), [user, loading, login, register, logout, refresh]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

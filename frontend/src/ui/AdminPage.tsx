@@ -17,9 +17,12 @@ import { AuthorApplicationsPanel } from './AuthorApplicationsPanel';
 import { AdminCommentsPanel } from './AdminCommentsPanel';
 import { api, type MangaTitle, type Paginated } from '../api/client';
 
+// Единые подписи статусов используются в фильтрах и форме редактирования тайтла.
 const statusOptions = [
-  { value: 'ongoing', label: 'Выходит' }, { value: 'completed', label: 'Завершена' },
-  { value: 'hiatus', label: 'Пауза' }, { value: 'cancelled', label: 'Отменена' },
+  { value: 'ongoing', label: 'Выходит' },
+  { value: 'completed', label: 'Завершена' },
+  { value: 'hiatus', label: 'Пауза' },
+  { value: 'cancelled', label: 'Отменена' },
 ];
 /** Полный набор полей тайтла в административной таблице и формах; тип расширяет публичный MangaTitle. */
 type AdminTitle = Pick<MangaTitle, 'id' | 'slug' | 'name' | 'description' | 'cover_url' | 'status' | 'genres' | 'updated_at' | 'original_name' | 'alternative_names' | 'author' | 'artist' | 'release_year' | 'content_type' | 'age_rating' | 'is_colored'> & { chapters_count: number; is_published: boolean; owner_user_id: number | null; owner_name: string | null; owner_email: string | null; review_status: 'draft' | 'pending' | 'approved' | 'rejected'; review_note: string | null; reviewed_at: string | null }; 
@@ -61,7 +64,19 @@ export function AdminPage() {
   const [form] = Form.useForm();
   const [chapterForm] = Form.useForm();
   const [errorText, setErrorText] = useState('');
-  const uploadProps: UploadProps = { beforeUpload: (file) => { setCover(file); return false; }, maxCount: 1, accept: 'image/jpeg,image/png,image/webp,image/avif', onRemove: () => { setCover(null); return true; } };
+  // Ant Design не загружает файл самостоятельно: состояние обложки попадает в общий FormData при сохранении тайтла.
+  const uploadProps: UploadProps = {
+    beforeUpload: (file) => {
+      setCover(file);
+      return false;
+    },
+    maxCount: 1,
+    accept: 'image/jpeg,image/png,image/webp,image/avif',
+    onRemove: () => {
+      setCover(null);
+      return true;
+    },
+  };
   // Сборка выполняется по всей native selection batch за один проход: так сохраняется реальный порядок выбора в диалоге файлов.
   const pageUploadProps: UploadProps = {
     multiple: true,
@@ -91,26 +106,77 @@ export function AdminPage() {
 
   // Массивы кодируются как key[] для Laravel; пустой alternative_names требует отдельного флага, иначе multipart не передаст пустой список.
   // Обложка добавляется отдельной частью multipart/form-data.
-  const saveTitle = useMutation({ mutationFn: async (values: Record<string, unknown>) => {
-    const body = new FormData();
-    Object.entries(values).forEach(([key, value]) => {
-      if ((key === 'genres' || key === 'alternative_names') && Array.isArray(value)) {
-        value.forEach((item) => body.append(`${key}[]`, String(item)));
-        if (key === 'alternative_names' && value.length === 0) body.append('clear_alternative_names', '1');
-      } else if (key === 'is_published' || key === 'is_colored') body.append(key, value ? '1' : '0');
-      else if (value !== undefined) body.append(key, value === null ? '' : String(value));
-    });
-    if (cover) body.append('cover', cover);
-    setUploadPercent(0);
-    // Обычные API-запросы имеют короткий timeout; загрузка изображения может идти несколько минут и сообщает browser progress.
-    const uploadConfig = {
-      timeout: 15 * 60 * 1000,
-      onUploadProgress: (event: AxiosProgressEvent) => { if (event.total) setUploadPercent(Math.round((event.loaded / event.total) * 100)); },
-    };
-    if (editing) await api.post('/admin/titles/' + editing.id, body, uploadConfig);
-    else await api.post('/admin/titles', body, uploadConfig);
-  }, onSuccess: async () => { message.success(editing ? 'Тайтл обновлён.' : 'Тайтл создан.'); setTitleModal(false); setEditing(null); setCover(null); setUploadPercent(0); form.resetFields(); await Promise.all([client.invalidateQueries({ queryKey: ['admin-titles'] }), client.invalidateQueries({ queryKey: ['titles'] }), client.invalidateQueries({ queryKey: ['genres'] }), client.invalidateQueries({ queryKey: ['library'] }), ...(editing ? [client.invalidateQueries({ queryKey: ['title', editing.slug] })] : [])]); }, onError: (e) => setErrorText(apiError(e)) });
-  const removeTitle = useMutation({ mutationFn: (id: number) => api.delete(`/admin/titles/${id}`), onSuccess: async () => { message.success('Тайтл удалён.'); await Promise.all([client.invalidateQueries({ queryKey: ['admin-titles'] }), client.invalidateQueries({ queryKey: ['titles'] }), client.invalidateQueries({ queryKey: ['genres'] }), client.invalidateQueries({ queryKey: ['library'] })]); }, onError: (e) => message.error(apiError(e)) });
+  // Собирает поля и изображения в multipart; пустой список альтернативных имён требует отдельного флага для Laravel.
+  const saveTitle = useMutation({
+    mutationFn: async (values: Record<string, unknown>) => {
+      const body = new FormData();
+
+      Object.entries(values).forEach(([key, value]) => {
+        if ((key === 'genres' || key === 'alternative_names') && Array.isArray(value)) {
+          value.forEach((item) => body.append(`${key}[]`, String(item)));
+          if (key === 'alternative_names' && value.length === 0) {
+            body.append('clear_alternative_names', '1');
+          }
+        } else if (key === 'is_published' || key === 'is_colored') {
+          body.append(key, value ? '1' : '0');
+        } else if (value !== undefined) {
+          body.append(key, value === null ? '' : String(value));
+        }
+      });
+
+      if (cover) body.append('cover', cover);
+      setUploadPercent(0);
+
+      // Загрузка обложки может быть долгой; обычный API timeout в 30 секунд здесь недостаточен.
+      const uploadConfig = {
+        timeout: 15 * 60 * 1000,
+        onUploadProgress: (event: AxiosProgressEvent) => {
+          if (event.total) {
+            setUploadPercent(Math.round((event.loaded / event.total) * 100));
+          }
+        },
+      };
+
+      if (editing) {
+        await api.post(`/admin/titles/${editing.id}`, body, uploadConfig);
+      } else {
+        await api.post('/admin/titles', body, uploadConfig);
+      }
+    },
+    onSuccess: async () => {
+      message.success(editing ? 'Тайтл обновлён.' : 'Тайтл создан.');
+      setTitleModal(false);
+      setEditing(null);
+      setCover(null);
+      setUploadPercent(0);
+      form.resetFields();
+
+      await Promise.all([
+        client.invalidateQueries({ queryKey: ['admin-titles'] }),
+        client.invalidateQueries({ queryKey: ['titles'] }),
+        client.invalidateQueries({ queryKey: ['genres'] }),
+        client.invalidateQueries({ queryKey: ['library'] }),
+        ...(editing
+          ? [client.invalidateQueries({ queryKey: ['title', editing.slug] })]
+          : []),
+      ]);
+    },
+    onError: (error) => setErrorText(apiError(error)),
+  });
+  // Удаляет тайтл вместе с главами на сервере; после этого сбрасываем все публичные и административные списки.
+  const removeTitle = useMutation({
+    mutationFn: (id: number) => api.delete(`/admin/titles/${id}`),
+    onSuccess: async () => {
+      message.success('Тайтл удалён.');
+      await Promise.all([
+        client.invalidateQueries({ queryKey: ['admin-titles'] }),
+        client.invalidateQueries({ queryKey: ['titles'] }),
+        client.invalidateQueries({ queryKey: ['genres'] }),
+        client.invalidateQueries({ queryKey: ['library'] }),
+      ]);
+    },
+    onError: (error) => message.error(apiError(error)),
+  });
   const reviewTitle = useMutation({
     mutationFn: async (input: { title: AdminTitle; status: 'approved' | 'rejected'; review_note?: string }) => api.post(`/admin/titles/${input.title.id}/review`, { status: input.status, review_note: input.review_note }),
     onSuccess: async (_response, input) => {
@@ -121,16 +187,52 @@ export function AdminPage() {
     onError: (e) => message.error(apiError(e)),
   });
   // Создание главы отправляет выбранные изображения одним multipart-запросом; сервер сам присваивает номера страниц.
-  const saveChapter = useMutation({ mutationFn: async (values: { number: number; name?: string; is_published?: boolean }) => {
-    if (!chapterModal) return;
-    const body = new FormData(); body.append('number', String(values.number)); if (values.name) body.append('name', values.name); body.append('is_published', values.is_published && pages.length > 0 ? '1' : '0');
-    pages.forEach((file) => body.append('pages[]', file));
-    setUploadPercent(0);
-    await api.post('/admin/titles/' + chapterModal.id + '/chapters', body, {
-      timeout: 15 * 60 * 1000,
-      onUploadProgress: (event: AxiosProgressEvent) => { if (event.total) setUploadPercent(Math.round((event.loaded / event.total) * 100)); },
-    });
-  }, onSuccess: async () => { message.success('Глава добавлена.'); const titleId = chapterModal?.id; const titleSlug = chapterModal?.slug; setChapterModal(null); setPages([]); pageFileIds.current.clear(); ignoredPageFileIds.current.clear(); setUploadPercent(0); chapterForm.resetFields(); await Promise.all([client.invalidateQueries({ queryKey: ['admin-titles'] }), client.invalidateQueries({ queryKey: ['titles'] }), ...(titleId ? [client.invalidateQueries({ queryKey: ['admin-chapters', titleId] })] : []), ...(titleSlug ? [client.invalidateQueries({ queryKey: ['title', titleSlug] })] : [])]); }, onError: (e) => setErrorText(apiError(e)) });
+  // Создаёт главу одним multipart-запросом; порядок файлов сохраняется, а номера страниц назначает сервер.
+  const saveChapter = useMutation({
+    mutationFn: async (values: { number: number; name?: string; is_published?: boolean }) => {
+      if (!chapterModal) return;
+
+      const body = new FormData();
+      body.append('number', String(values.number));
+      if (values.name) body.append('name', values.name);
+      body.append('is_published', values.is_published && pages.length > 0 ? '1' : '0');
+      pages.forEach((file) => body.append('pages[]', file));
+      setUploadPercent(0);
+
+      await api.post(`/admin/titles/${chapterModal.id}/chapters`, body, {
+        timeout: 15 * 60 * 1000,
+        onUploadProgress: (event: AxiosProgressEvent) => {
+          if (event.total) {
+            setUploadPercent(Math.round((event.loaded / event.total) * 100));
+          }
+        },
+      });
+    },
+    onSuccess: async () => {
+      message.success('Глава добавлена.');
+      const titleId = chapterModal?.id;
+      const titleSlug = chapterModal?.slug;
+
+      setChapterModal(null);
+      setPages([]);
+      pageFileIds.current.clear();
+      ignoredPageFileIds.current.clear();
+      setUploadPercent(0);
+      chapterForm.resetFields();
+
+      await Promise.all([
+        client.invalidateQueries({ queryKey: ['admin-titles'] }),
+        client.invalidateQueries({ queryKey: ['titles'] }),
+        ...(titleId
+          ? [client.invalidateQueries({ queryKey: ['admin-chapters', titleId] })]
+          : []),
+        ...(titleSlug
+          ? [client.invalidateQueries({ queryKey: ['title', titleSlug] })]
+          : []),
+      ]);
+    },
+    onError: (error) => setErrorText(apiError(error)),
+  });
 
   // Определения колонок таблицы содержат отображение статусов и кнопки административных действий.
   // Колонки используют callbacks мутаций; при добавлении/удалении action handlers проверьте зависимости useMemo, чтобы не замкнуть устаревшие данные.

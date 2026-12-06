@@ -1,53 +1,36 @@
-# Фаза 0 — запуск генерации Composer lock
+# Историческая заметка: генерация lock-файлов
 
-## Почему нужен отдельный шаг
+> **Статус: первоначальная настройка завершена.** Этот документ сохранён как история bootstrap-этапа. В актуальной ветке debug-and-fix уже находятся backend/composer.json, backend/composer.lock, frontend/package.json и frontend/package-lock.json. Старые инструкции ниже о том, что Laravel-каркас или Composer lock отсутствуют, больше не актуальны.
 
-`composer.lock` нельзя корректно составить вручную: Composer должен разрешить ограничения версий, транзитивные зависимости и платформу PHP 8.4. Репозиторий не содержит старого lock-файла, а рабочая среда без Composer и доступа к Packagist.
+## Текущее состояние
 
-## Сгенерировать lock через GitHub Actions
+- Полный Laravel-проект и Composer-манифест находятся в backend/.
+- PHP-зависимости зафиксированы в backend/composer.lock; Docker устанавливает их через composer install, а не генерирует новый Laravel skeleton.
+- Frontend-зависимости зафиксированы в frontend/package-lock.json; CI и Docker используют npm ci.
+- Workflow Resolve Composer Lock — это инструмент сопровождения зависимостей, а не обязательный шаг первичного запуска сайта.
 
-1. Открой вкладку **Actions** репозитория.
-2. Выбери workflow **Resolve Composer Lock**.
-3. Нажми **Run workflow**, выбери ветку `debug-and-fix` и подтверди запуск.
-4. Workflow выполнит `composer update --no-install --no-scripts`, проверит `composer validate --strict` и отдельным коммитом добавит `backend/composer.lock`.
-5. Проверь, что коммит `build(ARCH-01): commit Composer lock file` появился в истории ветки.
-6. После этого вручную запусти workflow **MangaLib CI**.
+## Когда обновлять lock-файлы
 
-Workflow использует GitHub Actions runner с PHP 8.4 и Composer 2. Он не устанавливает пакеты в production-образ и не записывает секреты.
-
-## Альтернатива — локально
-
-В окружении с PHP 8.4, Composer 2 и доступом к Packagist:
+При намеренном добавлении/обновлении зависимости измени соответствующий манифест, запусти workflow Resolve Composer Lock на ветке debug-and-fix или выполни штатные команды локально:
 
 ```bash
+# PHP: версии разрешаются под платформу проекта (PHP 8.4).
 cd backend
 composer update --no-install --no-scripts --no-interaction --prefer-dist
 composer validate --strict
 composer audit
-```
 
-После генерации закоммить `backend/composer.lock` сообщением `build(ARCH-01): commit Composer lock file`.
-
-## Сборка и проверки после появления lock
-
-```bash
-# В корне проекта
-cp .env.example .env
-docker compose config -q
-docker compose build --no-cache
-
-# Backend
-cd backend
-composer validate --strict
-composer audit
-composer install --no-interaction
-php artisan test
-cd ..
-
-# Frontend
-cd frontend
+# npm: обновляй lock только вместе с осознанным изменением package.json.
+cd ../frontend
+npm install --package-lock-only --no-audit --no-fund
 npm ci
 npx tsc -b
 npm run build
 npm audit --omit=dev
 ```
+
+Всегда проверяй diff lock-файлов. Не редактируй их вручную и не удаляй ради устранения ошибки установки.
+
+## Полная проверка проекта
+
+Команды локальной проверки и архитектурный контекст описаны в README.md, AGENTS.md и PROJECT_GUIDE.md. Фактический результат CI смотри в GitHub Actions, а не в старых отчётах bootstrap-этапа.

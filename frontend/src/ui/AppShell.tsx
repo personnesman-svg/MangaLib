@@ -33,7 +33,15 @@ export function AppShell() {
   }, [user]);
 
   // Вызывает серверный logout; после успешного завершения возвращает браузер в каталог.
-  async function handleLogout() { try { await logout(); message.success('Ты вышел из аккаунта.'); navigate('/'); } catch { message.error('Не удалось выйти.'); } }
+  async function handleLogout() {
+    try {
+      await logout();
+      message.success('Ты вышел из аккаунта.');
+      navigate('/');
+    } catch {
+      message.error('Не удалось выйти.');
+    }
+  }
   // Набор пунктов зависит от роли: user подаёт заявку, author видит кабинет, admin — админку.
   // Навигация отражает роль пользователя для удобства, но реальные права проверяются server middleware и ownership checks.
   const menuItems = [

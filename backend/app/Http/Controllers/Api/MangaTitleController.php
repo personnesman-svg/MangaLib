@@ -112,6 +112,10 @@ class MangaTitleController extends Controller
         return response()->json(['view_count' => $viewCount, 'counted' => $counted]);
     }
 
+    /**
+     * Возвращает опубликованный тайтл, его жанры и только опубликованные главы с числом страниц.
+     * Счётчик просмотров не меняется здесь: он записывается отдельным POST endpoint.
+     */
     public function show(Request $request, string $slug)
     {
         $title = MangaTitle::query()->where('slug', $slug)->where('is_published', true)

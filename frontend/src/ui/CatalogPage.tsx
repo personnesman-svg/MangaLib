@@ -17,6 +17,7 @@ export function CatalogPage() {
   const [sort, setSort] = useState(params.get('sort') ?? 'updated');
   const [genre, setGenre] = useState(params.get('genre') ?? '');
   const [type, setType] = useState(params.get('type') ?? '');
+  // Back/forward navigation and shared links restore form controls from the URL.
   useEffect(() => {
     setSearch(params.get('search') ?? '');
     setStatus(params.get('status') ?? '');
@@ -24,7 +25,14 @@ export function CatalogPage() {
     setType(params.get('type') ?? '');
     setSort(params.get('sort') ?? 'updated');
   }, [params]);
-  const genres = useQuery({ queryKey: ['genres'], queryFn: getGenres, staleTime: 60_000 });
+
+  const genres = useQuery({
+    queryKey: ['genres'],
+    queryFn: getGenres,
+    staleTime: 60_000,
+  });
+
+  // Search/sort/filter/page are part of the key, so each URL state has its own cached result.
   const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['titles', params.toString()],
     queryFn: () => getTitles({
@@ -87,9 +95,40 @@ export function CatalogPage() {
               { value: 'cancelled', label: 'Отменена' },
             ]}
           />
-          <Select value={genre || undefined} onChange={(value) => setGenre(value ?? '')} placeholder="Все жанры" allowClear loading={genres.isLoading} options={(genres.data ?? []).map((item) => ({ value: item.slug, label: item.name }))} />
-          <Select value={type || undefined} onChange={(value) => setType(value ?? '')} placeholder="Все типы" allowClear options={[{ value: 'manga', label: 'Манга' }, { value: 'manhwa', label: 'Манхва' }, { value: 'manhua', label: 'Маньхуа' }, { value: 'webtoon', label: 'Вебтун' }, { value: 'comic', label: 'Комикс' }, { value: 'novel', label: 'Ранобэ / новелла' }]} />
-          <Select value={sort} onChange={setSort} options={[{ value: 'updated', label: 'Сначала обновлённые' }, { value: 'popular', label: 'Популярные' }, { value: 'name', label: 'По названию' }]} />
+          <Select
+            value={genre || undefined}
+            onChange={(value) => setGenre(value ?? '')}
+            placeholder="Все жанры"
+            allowClear
+            loading={genres.isLoading}
+            options={(genres.data ?? []).map((item) => ({
+              value: item.slug,
+              label: item.name,
+            }))}
+          />
+          <Select
+            value={type || undefined}
+            onChange={(value) => setType(value ?? '')}
+            placeholder="Все типы"
+            allowClear
+            options={[
+              { value: 'manga', label: 'Манга' },
+              { value: 'manhwa', label: 'Манхва' },
+              { value: 'manhua', label: 'Маньхуа' },
+              { value: 'webtoon', label: 'Вебтун' },
+              { value: 'comic', label: 'Комикс' },
+              { value: 'novel', label: 'Ранобэ / новелла' },
+            ]}
+          />
+          <Select
+            value={sort}
+            onChange={setSort}
+            options={[
+              { value: 'updated', label: 'Сначала обновлённые' },
+              { value: 'popular', label: 'Популярные' },
+              { value: 'name', label: 'По названию' },
+            ]}
+          />
           <Button type="primary" icon={<SlidersOutlined />} onClick={applyFilters}>Применить</Button>
         </Space>
       </div>
@@ -132,7 +171,13 @@ export function CatalogPage() {
           pageSize={data?.per_page ?? 24}
           total={data?.total ?? 0}
           showSizeChanger={false}
-          onChange={(page) => { const next = new URLSearchParams(params); next.set('page', String(page)); setParams(next); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+          // Сохраняем фильтры при переходе страницы и возвращаем пользователя к началу каталога.
+          onChange={(page) => {
+            const next = new URLSearchParams(params);
+            next.set('page', String(page));
+            setParams(next);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
         />}
       </>}
     </div>

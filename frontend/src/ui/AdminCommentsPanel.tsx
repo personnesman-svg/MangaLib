@@ -11,6 +11,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import axios from 'axios';
 import { api, csrf, type Paginated } from '../api/client';
 
+/** Данные комментария в административной таблице, включая связанные учётную запись и тайтл. */
 type AdminComment = {
   id: number;
   content: string;
@@ -21,6 +22,7 @@ type AdminComment = {
   title: { id: number; name: string; slug: string } | null;
 };
 
+/** Преобразует ошибки валидации и HTTP-ответы Laravel в текст для уведомлений. */
 function errorText(error: unknown): string {
   if (axios.isAxiosError(error)) {
     const errors = error.response?.data?.errors as Record<string, string[]> | undefined;
@@ -29,6 +31,7 @@ function errorText(error: unknown): string {
   return 'Ошибка запроса.';
 }
 
+/** Панель модерации: фильтры, серверная пагинация и отдельные операции редактирования/удаления. */
 export function AdminCommentsPanel() {
   const { message } = App.useApp();
   const client = useQueryClient();
@@ -39,6 +42,7 @@ export function AdminCommentsPanel() {
   const [editing, setEditing] = useState<AdminComment | null>(null);
   const [content, setContent] = useState('');
 
+  // Фильтры входят в query key: смена параметров запрашивает соответствующую страницу с сервера.
   const query = useQuery({
     queryKey: ['admin-comments', titleId, userId, visibility, page],
     queryFn: async () => (await api.get<Paginated<AdminComment>>('/admin/comments', {
@@ -51,6 +55,7 @@ export function AdminCommentsPanel() {
     })).data,
   });
 
+  // Перед изменением получаем CSRF-cookie; после сохранения обновляем админский и публичный списки.
   const update = useMutation({
     mutationFn: async (input: { id: number; data: { is_visible?: boolean; content?: string } }) => {
       await csrf();
@@ -65,6 +70,7 @@ export function AdminCommentsPanel() {
     onError: (error: unknown) => message.error(errorText(error)),
   });
 
+  // Удаление физическое: backend также удаляет ответы по каскадному внешнему ключу.
   const remove = useMutation({
     mutationFn: async (id: number) => {
       await csrf();
@@ -78,6 +84,7 @@ export function AdminCommentsPanel() {
     onError: (error: unknown) => message.error(errorText(error)),
   });
 
+  // Табличные колонки содержат только действия, разрешённые административному API.
   const columns: ColumnsType<AdminComment> = [
     { title: 'ID', dataIndex: 'id', key: 'id', width: 80 },
     { title: 'Автор', key: 'author', render: (_: unknown, item) => item.user?.name ?? 'Пользователь удалён' },

@@ -30,8 +30,14 @@ export function TitlePage() {
   const { data, isLoading, isError, error } = useQuery({ queryKey: ['title', slug], queryFn: () => getTitle(slug) });
   const ageConfirmationRequired = axios.isAxiosError(error) && error.response?.data?.code === 'age_confirmation_required';
   const confirmAge = useMutation({
-    mutationFn: async () => { await csrf(); return api.post('/age-confirmation', { confirmed: true }); },
-    onSuccess: async () => { message.success('Возраст подтверждён для этой сессии.'); await client.invalidateQueries({ queryKey: ['title', slug] }); },
+    mutationFn: async () => {
+      await csrf();
+      return api.post('/age-confirmation', { confirmed: true });
+    },
+    onSuccess: async () => {
+      message.success('Возраст подтверждён для этой сессии.');
+      await client.invalidateQueries({ queryKey: ['title', slug] });
+    },
     onError: () => message.error('Не удалось подтвердить возраст. Повтори попытку.'),
   });
   // Запрашивает состояние одной закладки; история чтения и весь список библиотеки не загружаются.
@@ -47,7 +53,7 @@ export function TitlePage() {
     enabled: !!data?.id,
     queryFn: async () => (await api.get<{ data: Paginated<CommentItem> }>(`/titles/${data!.id}/comments`, { params: { page: commentsPage } })).data.data,
   });
-  // View counting is a dedicated POST and is guarded against React StrictMode's effect replay.
+  // Просмотр записывается отдельным POST; ref не даёт React StrictMode повторно отправить его при replay эффекта.
   useEffect(() => {
     if (!data || lastViewedTitle.current === data.id) return;
     lastViewedTitle.current = data.id;
@@ -57,16 +63,66 @@ export function TitlePage() {
         const response = await api.post<{ view_count: number }>('/titles/' + data.id + '/view');
         client.setQueryData<TitleDetails>(['title', slug], (current) => current ? { ...current, view_count: response.data.view_count } : current);
       } catch {
-        // The title remains readable if the optional counting request is throttled or unavailable.
+        // Счётчик просмотров необязателен: ошибка или throttle не должны блокировать чтение тайтла.
         lastViewedTitle.current = null;
       }
     })();
   }, [data?.id, slug, client]);
 
-  // Переключает закладку через POST/DELETE и после успеха обновляет кэш библиотеки.
-  const bookmark = useMutation({ mutationFn: async () => { await csrf(); return isBookmarked ? api.delete(`/library/bookmarks/${data?.id}`) : api.post(`/library/bookmarks/${data?.id}`); }, onSuccess: async () => { message.success(isBookmarked ? 'Удалено из библиотеки.' : 'Добавлено в библиотеку.'); await Promise.all([client.invalidateQueries({ queryKey: ['library'] }), client.invalidateQueries({ queryKey: ['bookmark-status', data?.id] })]); }, onError: (e) => message.error(axios.isAxiosError(e) ? e.response?.data?.message ?? 'Не удалось добавить закладку.' : 'Не удалось добавить закладку.') });
-  // Отправляет новый комментарий или ответ; перед POST получает актуальную CSRF-cookie.
-  const postComment = useMutation({ mutationFn: async (values: { content: string; parent_id?: number }) => { await csrf(); return api.post(`/titles/${data?.id}/comments`, values); }, onSuccess: async () => { form.resetFields(); setReplyTo(null); setCommentError(''); setCommentsPage(1); await client.invalidateQueries({ queryKey: ['comments', data?.id] }); message.success('Комментарий добавлен.'); }, onError: (e) => setCommentError(axios.isAxiosError(e) ? Object.values((e.response?.data?.errors ?? {}) as Record<string, string[]>).flat().join(' ') || e.response?.data?.message || 'Не удалось отправить комментарий.' : 'Не удалось отправить комментарий.') });
+  // Переключает закладку через POST/DELETE; после ответа сервера обновляет оба связанных cache key.
+  const bookmark = useMutation({
+    mutationFn: async () => {
+      await csrf();
+      return isBookmarked
+        ? api.delete(`/library/bookmarks/${data?.id}`)
+        : api.post(`/library/bookmarks/${data?.id}`);
+    },
+    onSuccess: async () => {
+      message.success(isBookmarked ? 'Удалено из библиотеки.' : 'Добавлено в библиотеку.');
+      await Promise.all([
+        client.invalidateQueries({ queryKey: ['library'] }),
+        client.invalidateQueries({ queryKey: ['bookmark-status', data?.id] }),
+      ]);
+    },
+    onError: (requestError) => {
+      const errorMessage = axios.isAxiosError(requestError)
+        ? requestError.response?.data?.message ?? 'Не удалось добавить закладку.'
+        : 'Не удалось добавить закладку.';
+      message.error(errorMessage);
+    },
+  });
+
+  // Отправляет новый комментарий или ответ и возвращает список к первой странице после сохранения.
+  const postComment = useMutation({
+    mutationFn: async (values: { content: string; parent_id?: number }) => {
+      await csrf();
+      return api.post(`/titles/${data?.id}/comments`, values);
+    },
+    onSuccess: async () => {
+      form.resetFields();
+      setReplyTo(null);
+      setCommentError('');
+      setCommentsPage(1);
+      await client.invalidateQueries({ queryKey: ['comments', data?.id] });
+      message.success('Комментарий добавлен.');
+    },
+    onError: (requestError) => {
+      if (!axios.isAxiosError(requestError)) {
+        setCommentError('Не удалось отправить комментарий.');
+        return;
+      }
+
+      const validationErrors = Object.values(
+        (requestError.response?.data?.errors ?? {}) as Record<string, string[]>,
+      ).flat().join(' ');
+      setCommentError(
+        validationErrors
+          || requestError.response?.data?.message
+          || 'Не удалось отправить комментарий.',
+      );
+    },
+  });
+  // Редактирование разрешено только владельцу комментария; окончательную проверку выполняет backend.
   const updateComment = useMutation({
     mutationFn: async (input: { id: number; content: string }) => {
       await csrf();
@@ -80,6 +136,7 @@ export function TitlePage() {
     },
     onError: (error) => setCommentError(axios.isAxiosError(error) ? error.response?.data?.message ?? 'Не удалось изменить комментарий.' : 'Не удалось изменить комментарий.'),
   });
+  // При удалении последнего комментария на странице переключаем пагинацию назад, чтобы не оставить пустой экран.
   const deleteComment = useMutation({
     mutationFn: async (id: number) => {
       await csrf();

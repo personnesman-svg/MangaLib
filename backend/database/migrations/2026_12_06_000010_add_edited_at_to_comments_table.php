@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\Schema;
 return new class extends Migration
 {
     /** Создаёт nullable timestamp рядом с content; старые комментарии остаются корректными и не считаются отредактированными. */
+    /** Добавляет nullable timestamp: null означает, что исходный текст комментария ещё не редактировали. */
     public function up(): void
     {
         Schema::table('comments', function (Blueprint $table) {
@@ -19,6 +20,7 @@ return new class extends Migration
         });
     }
 
+    /** Удаляет метаданные редактирования при откате миграции. */
     public function down(): void
     {
         Schema::table('comments', function (Blueprint $table) {

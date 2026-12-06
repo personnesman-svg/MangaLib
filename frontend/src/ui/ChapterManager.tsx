@@ -29,6 +29,7 @@ type ChapterManagerTitle = Pick<MangaTitle, 'id' | 'slug' | 'name'>;
 type ChapterPageItem = { id: number; page_number: number; image_path: string; url: string };
 type OrderedFile = File & { uid: string };
 
+/** Преобразует ответ Laravel или обычное исключение в сообщение для Alert и уведомлений. */
 function requestError(error: unknown, fallback: string): string {
   if (axios.isAxiosError(error)) {
     const errors = error.response?.data?.errors as Record<string, string[]> | undefined;
@@ -87,6 +88,7 @@ export function ChapterManager({
     if (title?.slug) await client.invalidateQueries({ queryKey: ['title', title.slug] });
   };
 
+  // Сбрасываем и сами файлы, и UID-наборы: следующий native FileList должен считаться новой выборкой.
   const clearSelectedPages = () => {
     setPages([]);
     pageFileIds.current.clear();
@@ -142,7 +144,7 @@ export function ChapterManager({
     beforeUpload: (file, fileList) => {
       if (ignoredPageFileIds.current.has(file.uid)) return Upload.LIST_IGNORE;
 
-      // fileList is the complete native selection batch. Add it once, in browser selection order.
+      // fileList содержит всю выбранную пользователем партию; добавляем её один раз и сохраняем исходный порядок.
       if (file.uid === fileList[0]?.uid) {
         const batch = fileList.filter((item) => !pageFileIds.current.has(item.uid));
         if (pages.length + batch.length > 30) {
@@ -224,10 +226,15 @@ export function ChapterManager({
     onError: (error: unknown) => message.error(requestError(error, 'Не удалось заменить изображение.')),
   });
 
+  // Формируем новый порядок на клиенте; backend повторно проверяет полноту и принадлежность набора ID.
   const movePage = (index: number, direction: -1 | 1) => {
     const current = pageQuery.data ?? [];
     const targetIndex = index + direction;
-    if (targetIndex < 0 || targetIndex >= current.length || reorderMutation.isPending) return;
+
+    if (targetIndex < 0 || targetIndex >= current.length || reorderMutation.isPending) {
+      return;
+    }
+
     const reordered = [...current];
     [reordered[index], reordered[targetIndex]] = [reordered[targetIndex], reordered[index]];
     reorderMutation.mutate(reordered);

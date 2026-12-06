@@ -10,6 +10,7 @@ use Illuminate\Database\Seeder;
 
 class DatabaseSeeder extends Seeder
 {
+    /** Оставляет базу пустой: рабочие аккаунты и контент создаются явно через административный интерфейс/команду. */
     public function run(): void
     {
         // Намеренно пусто: администратор создаётся отдельной командой manga:admin-create.

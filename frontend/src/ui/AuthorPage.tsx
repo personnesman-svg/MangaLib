@@ -182,22 +182,35 @@ function AuthorWorkspace() {
   const [form] = Form.useForm();
   const [chapterForm] = Form.useForm();
 
+  // Список содержит только тайтлы текущего автора; backend проверяет owner_user_id для каждого запроса.
   const query = useQuery({
     queryKey: ['author-titles'],
     queryFn: async () => (await api.get<{ data: AuthorTitle[] }>('/author/titles')).data.data,
   });
 
+  // Загрузка обложки управляется формой: Upload сохраняет File в state, а отправка происходит вместе с полями тайтла.
   const coverProps: UploadProps = {
-    beforeUpload: (file) => { setCover(file); return false; },
+    beforeUpload: (file) => {
+      setCover(file);
+      return false;
+    },
     maxCount: 1,
     accept: 'image/jpeg,image/png,image/webp,image/avif',
-    onRemove: () => { setCover(null); return true; },
+    onRemove: () => {
+      setCover(null);
+      return true;
+    },
   };
+
+  // Ant Design вызывает beforeUpload отдельно для каждого файла, поэтому добавляем весь native FileList по первому uid.
+  // Это сохраняет порядок выбора и не допускает повторного добавления файлов при последующих событиях Upload.
   const pageProps: UploadProps = {
     multiple: true,
     beforeUpload: (file, fileList) => {
-      if (ignoredPageFileIds.current.has(file.uid)) return Upload.LIST_IGNORE;
-      // Обрабатываем весь native FileList один раз — порядок выбора сохраняется для каждого пакета.
+      if (ignoredPageFileIds.current.has(file.uid)) {
+        return Upload.LIST_IGNORE;
+      }
+
       if (file.uid === fileList[0]?.uid) {
         const batch = fileList.filter((item) => !pageFileIds.current.has(item.uid));
         if (pageFileIds.current.size + batch.length > 30) {
@@ -205,46 +218,74 @@ function AuthorWorkspace() {
           message.error('За одну загрузку можно выбрать не более 30 страниц. Загружай их несколькими партиями.');
           return Upload.LIST_IGNORE;
         }
+
         batch.forEach((item) => pageFileIds.current.add(item.uid));
-        setPages((old) => [...old, ...batch]);
+        setPages((current) => [...current, ...batch]);
       }
+
       return false;
     },
     onRemove: (file) => {
       pageFileIds.current.delete(file.uid);
       ignoredPageFileIds.current.delete(file.uid);
-      setPages((old) => old.filter((item) => item.uid !== file.uid));
+      setPages((current) => current.filter((item) => item.uid !== file.uid));
       return true;
     },
     accept: 'image/jpeg,image/png,image/webp,image/avif',
   };
 
-  // Массивы отправляются как genres[]/alternative_names[] для Laravel; отдельный флаг нужен, чтобы явно очистить пустой список альтернативных имён.
-  // Файл обложки добавляется отдельной multipart-частью; upload timeout и progress отличаются от обычного JSON API.
-  // Большие изображения отправляются с увеличенным timeout и progress callback; не возвращайте для multipart стандартный 30-секундный API timeout.
+  // Собирает поля в multipart: массивы передаются как key[], а пустой список альтернативных названий требует явного флага очистки.
+  // Обложка добавляется отдельной частью запроса; длительный timeout нужен для больших изображений и не должен заменяться стандартным API timeout.
   const saveTitle = useMutation({
     mutationFn: async (values: Record<string, unknown>) => {
       const body = new FormData();
+
       Object.entries(values).forEach(([key, value]) => {
         if ((key === 'genres' || key === 'alternative_names') && Array.isArray(value)) {
           value.forEach((item) => body.append(`${key}[]`, String(item)));
-          if (key === 'alternative_names' && value.length === 0) body.append('clear_alternative_names', '1');
-        } else if (key === 'is_colored') body.append(key, value ? '1' : '0');
-        else if (value !== undefined) body.append(key, value === null ? '' : String(value));
+          if (key === 'alternative_names' && value.length === 0) {
+            body.append('clear_alternative_names', '1');
+          }
+        } else if (key === 'is_colored') {
+          body.append(key, value ? '1' : '0');
+        } else if (value !== undefined) {
+          body.append(key, value === null ? '' : String(value));
+        }
       });
-      if (cover) body.append('cover', cover);
+
+      if (cover) {
+        body.append('cover', cover);
+      }
+
+      setUploadPercent(0);
       const uploadConfig = {
         timeout: 15 * 60 * 1000,
         onUploadProgress: (event: AxiosProgressEvent) => {
-          if (event.total) setUploadPercent(Math.round((event.loaded / event.total) * 100));
+          if (event.total) {
+            setUploadPercent(Math.round((event.loaded / event.total) * 100));
+          }
         },
       };
-      if (editing) await api.post(`/author/titles/${editing.id}`, body, uploadConfig);
-      else await api.post('/author/titles', body, uploadConfig);
+
+      if (editing) {
+        await api.post(`/author/titles/${editing.id}`, body, uploadConfig);
+      } else {
+        await api.post('/author/titles', body, uploadConfig);
+      }
     },
     onSuccess: async () => {
-      message.success(editing ? 'Изменения отправлены на повторную модерацию.' : 'Тайтл создан и отправлен на модерацию.');
-      setTitleModal(false); setEditing(null); setCover(null); setErrorText(''); setUploadPercent(0); form.resetFields();
+      message.success(editing
+        ? 'Изменения отправлены на повторную модерацию.'
+        : 'Тайтл создан и отправлен на модерацию.');
+
+      setTitleModal(false);
+      setEditing(null);
+      setCover(null);
+      setErrorText('');
+      setUploadPercent(0);
+      form.resetFields();
+
+      // После mutation перечитываем авторский список и публичные данные: новая версия ещё может быть скрыта до решения модератора.
       await Promise.all([
         client.invalidateQueries({ queryKey: ['author-titles'] }),
         client.invalidateQueries({ queryKey: ['titles'] }),
@@ -254,30 +295,54 @@ function AuthorWorkspace() {
     onError: (error) => setErrorText(apiError(error)),
   });
 
+  // Сервер разрешает автору удалять только неопубликованные собственные тайтлы; запрет повторно проверяется на backend.
   const removeTitle = useMutation({
     mutationFn: (id: number) => api.delete(`/author/titles/${id}`),
-    onSuccess: async () => { message.success('Черновик удалён.'); await client.invalidateQueries({ queryKey: ['author-titles'] }); },
+    onSuccess: async () => {
+      message.success('Черновик удалён.');
+      await client.invalidateQueries({ queryKey: ['author-titles'] });
+    },
     onError: (error) => message.error(apiError(error)),
   });
 
-  // Создаёт главу и прикрепляет к запросу выбранные страницы в исходном порядке.
+  // Создаёт неопубликованную главу и передаёт страницы одним multipart-запросом в выбранном порядке.
   const saveChapter = useMutation({
     mutationFn: async (values: { number: number; name?: string }) => {
-      if (!chapterTitle) return;
+      if (!chapterTitle) {
+        return;
+      }
+
       const body = new FormData();
       body.append('number', String(values.number));
-      if (values.name) body.append('name', values.name);
+      if (values.name) {
+        body.append('name', values.name);
+      }
       pages.forEach((file) => body.append('pages[]', file));
       setUploadPercent(0);
+
       await api.post(`/author/titles/${chapterTitle.id}/chapters`, body, {
         timeout: 15 * 60 * 1000,
-        onUploadProgress: (event) => { if (event.total) setUploadPercent(Math.round((event.loaded / event.total) * 100)); },
+        onUploadProgress: (event: AxiosProgressEvent) => {
+          if (event.total) {
+            setUploadPercent(Math.round((event.loaded / event.total) * 100));
+          }
+        },
       });
     },
     onSuccess: async () => {
       message.success('Глава создана и ожидает проверки администратора.');
-      setChapterTitle(null); setPages([]); pageFileIds.current.clear(); ignoredPageFileIds.current.clear(); setUploadPercent(0); chapterForm.resetFields();
-      await Promise.all([client.invalidateQueries({ queryKey: ['author-titles'] }), client.invalidateQueries({ queryKey: ['author-chapters'] }), client.invalidateQueries({ queryKey: ['titles'] })]);
+      setChapterTitle(null);
+      setPages([]);
+      pageFileIds.current.clear();
+      ignoredPageFileIds.current.clear();
+      setUploadPercent(0);
+      chapterForm.resetFields();
+
+      await Promise.all([
+        client.invalidateQueries({ queryKey: ['author-titles'] }),
+        client.invalidateQueries({ queryKey: ['author-chapters'] }),
+        client.invalidateQueries({ queryKey: ['titles'] }),
+      ]);
     },
     onError: (error) => setErrorText(apiError(error)),
   });

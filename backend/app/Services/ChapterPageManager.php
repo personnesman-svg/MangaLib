@@ -19,6 +19,7 @@ use Throwable;
  */
 class ChapterPageManager
 {
+    /** Сервис использует единый ImageStorage, чтобы новые и заменяемые страницы обрабатывались одинаково. */
     public function __construct(private readonly ImageStorage $imageStorage)
     {
     }

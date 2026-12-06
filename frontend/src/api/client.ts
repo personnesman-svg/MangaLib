@@ -2,23 +2,61 @@
  * Назначение: Общий Axios-клиент для Laravel API, запрос CSRF-cookie и TypeScript-типы/функции чтения каталога и главы. Вызывается страницами и AuthProvider.
  * Компонент/модуль работает в браузере; сетевые запросы и побочные эффекты отмечены рядом с соответствующим кодом.
  */
-import axios from 'axios';
+import axios, { type AxiosError, type InternalAxiosRequestConfig } from 'axios';
 
-/** Общий HTTP-клиент: передаёт cookie сессии, JSON-заголовок и XSRF-токен. Здесь также установлен общий тайм-аут запросов. */
+/** Общая конфигурация Axios; upload-вызовы явно переопределяют timeout и задают прогресс. */
 export const api = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL ?? '/api',
   headers: { Accept: 'application/json' },
-  // Обычные API-запросы имеют короткий тайм-аут; все multipart-загрузки передают отдельный увеличенный timeout и onUploadProgress.
   timeout: 30_000,
   withCredentials: true,
   withXSRFToken: true,
 });
 
 /** Запрашивает у Laravel Sanctum CSRF-cookie перед операциями, меняющими состояние сессии или данные. */
-// AUDIT: FE-04 — CSRF-cookie запрашивается вручную в отдельных местах; общего перехватчика 401/419 нет.
 export async function csrf() {
   await axios.get('/sanctum/csrf-cookie', { withCredentials: true, withXSRFToken: true });
 }
+
+type RetryableRequestConfig = InternalAxiosRequestConfig & {
+  _mangaCsrfRetry?: boolean;
+};
+
+/** Не считаем неудачный вход/первичную проверку сессии поводом показывать уведомление об истечении сессии. */
+function isSessionBootstrapRequest(url: string): boolean {
+  const path = url.split('?')[0];
+  return ['/auth/login', '/auth/register', '/auth/me'].some((suffix) => path.endsWith(suffix));
+}
+
+/**
+ * FE-04: если Laravel вернул 419, обновляем XSRF-cookie и повторяем запрос ровно один раз.
+ * 401 на защищённом API отправляет событие AuthProvider/AppShell, чтобы сбросить локальную сессию.
+ */
+api.interceptors.response.use(
+  (response) => response,
+  async (error: AxiosError) => {
+    const config = error.config as RetryableRequestConfig | undefined;
+    const status = error.response?.status;
+    const requestUrl = config?.url ?? '';
+
+    if (status === 419 && config && !config._mangaCsrfRetry) {
+      config._mangaCsrfRetry = true;
+      try {
+        await csrf();
+        return await api.request(config);
+      } catch {
+        // Возвращаем исходный 419, если обновить cookie не удалось; бесконечного цикла повторов нет.
+        return Promise.reject(error);
+      }
+    }
+
+    if (status === 401 && config && !isSessionBootstrapRequest(requestUrl) && typeof window !== 'undefined') {
+      window.dispatchEvent(new Event('mangalib:session-expired'));
+    }
+
+    return Promise.reject(error);
+  },
+);
 
 /** Тип стандартного ответа Laravel paginator: данные страницы и ссылки/счётчики навигации. */
 export type Paginated<T> = {
@@ -49,7 +87,6 @@ export type MangaTitle = {
   latest_chapter: string | null; view_count?: number; updated_at: string;
 };
 /** Краткая информация о главе, используемая в карточке и списках глав. */
-// AUDIT: BE-08 — номер главы типизирован строкой; API может вернуть DECIMAL в формате вроде "12.000".
 export type Chapter = { id: number; number: string; name: string | null; published_at: string | null; pages_count?: number };
 /** Расширенный ответ карточки тайтла со списком опубликованных глав. */
 export type TitleDetails = Omit<MangaTitle, 'latest_chapter' | 'updated_at'> & { latest_chapter: string | null; updated_at: string; chapters: Chapter[] };

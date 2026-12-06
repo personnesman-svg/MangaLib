@@ -20,6 +20,17 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
+
+  // Защищённый API может сообщить, что сессия истекла; очищаем пользователя и открываем приватные разделы для повторного входа.
+  useEffect(() => {
+    const handleSessionExpired = () => {
+      setUser(null);
+      setLoading(false);
+    };
+    window.addEventListener('mangalib:session-expired', handleSessionExpired);
+    return () => window.removeEventListener('mangalib:session-expired', handleSessionExpired);
+  }, []);
+
   // Запрашивает /auth/me; при любой ошибке сбрасывает локального пользователя, чтобы UI не считал его вошедшим.
   const refresh = useCallback(async () => {
     try { const { data } = await api.get<{ user: User }>('/auth/me'); setUser(data.user); }

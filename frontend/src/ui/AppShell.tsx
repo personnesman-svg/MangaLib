@@ -2,12 +2,11 @@
  * Назначение: Общая оболочка страниц: шапка, навигация, поиск, меню пользователя и выход из аккаунта.
  * Компонент/модуль работает в браузере; сетевые запросы и побочные эффекты отмечены рядом с соответствующим кодом.
  */
-import { Layout, Menu, Input, Typography, Space, Button, Dropdown, Avatar } from 'antd';
+import { Alert, Layout, Menu, Input, Typography, Space, Button, Dropdown, Avatar } from 'antd';
 import { BookOutlined, SearchOutlined, UserOutlined, LogoutOutlined, SettingOutlined, HeartOutlined, FormOutlined } from '@ant-design/icons';
 import { useEffect, useState } from 'react';
 import { Link, Outlet, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../auth/AuthProvider';
-// AUDIT: FE-03 — статический message API не получает контекст ConfigProvider так же, как App.useApp().
 import { message } from 'antd';
 
 const { Header, Content, Footer } = Layout;
@@ -16,8 +15,21 @@ export function AppShell() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const [search, setSearch] = useState(params.get('search') ?? '');
+  const [sessionExpired, setSessionExpired] = useState(false);
   useEffect(() => setSearch(params.get('search') ?? ''), [params]);
+
+  // Показываем постоянную подсказку на уровне приложения, а не теряем её в компоненте, который получил 401.
+  useEffect(() => {
+    const handleSessionExpired = () => setSessionExpired(true);
+    window.addEventListener('mangalib:session-expired', handleSessionExpired);
+    return () => window.removeEventListener('mangalib:session-expired', handleSessionExpired);
+  }, []);
+
   const { user, logout } = useAuth();
+  useEffect(() => {
+    if (user) setSessionExpired(false);
+  }, [user]);
+
   // Вызывает серверный logout; после успешного завершения возвращает браузер в каталог.
   async function handleLogout() { try { await logout(); message.success('Ты вышел из аккаунта.'); navigate('/'); } catch { message.error('Не удалось выйти.'); } }
   // Набор пунктов зависит от роли: user подаёт заявку, author видит кабинет, admin — админку.
@@ -35,7 +47,18 @@ export function AppShell() {
       <Input className="header-search" allowClear value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Поиск по каталогу" prefix={<SearchOutlined />} onPressEnter={() => navigate(search.trim() ? `/?search=${encodeURIComponent(search.trim())}` : '/')} />
       {user ? <Dropdown menu={{ items: menuItems }} placement="bottomRight"><Button className="account-button"><Avatar size="small" icon={<UserOutlined />} /> <span className="account-name">{user.name}</span></Button></Dropdown> : <Space><Link to="/login"><Button>Войти</Button></Link><Link to="/login?mode=register"><Button type="primary">Регистрация</Button></Link></Space>}
     </div></Header>
-    <Content className="main-content"><Outlet /></Content>
+    <Content className="main-content">
+      {sessionExpired && <Alert
+        type="warning"
+        showIcon
+        closable
+        message="Сессия истекла"
+        description="Для продолжения работы войди в аккаунт снова."
+        action={<Button size="small" type="primary" onClick={() => navigate('/login')}>Войти</Button>}
+        onClose={() => setSessionExpired(false)}
+      />}
+      <Outlet />
+    </Content>
     <Footer className="site-footer"><Space direction="vertical" size={2}><Typography.Text type="secondary">MangaLib · твоя личная библиотека манги</Typography.Text><Typography.Text type="secondary">Каталог наполняется владельцем сайта.</Typography.Text></Space></Footer>
   </Layout>;
 }

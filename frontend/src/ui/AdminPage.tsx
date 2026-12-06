@@ -89,7 +89,7 @@ export function AdminPage() {
     setUploadPercent(0);
     const uploadConfig = {
       timeout: 15 * 60 * 1000,
-      onUploadProgress: (event: ProgressEvent) => { if (event.total) setUploadPercent(Math.round((event.loaded / event.total) * 100)); },
+      onUploadProgress: (event) => { if (event.total) setUploadPercent(Math.round((event.loaded / event.total) * 100)); },
     };
     if (editing) await api.post('/admin/titles/' + editing.id, body, uploadConfig);
     else await api.post('/admin/titles', body, uploadConfig);

@@ -16,11 +16,11 @@ export function AppShell() {
   const [params] = useSearchParams();
   const [search, setSearch] = useState(params.get('search') ?? '');
   const [sessionExpired, setSessionExpired] = useState(false);
-  // Восстанавливаем значение input из URL при browser back/forward и переходах из каталога с фильтрами.
+  // Синхронизируем поле поиска с URL при переходе назад/вперёд и открытии ссылки с фильтрами.
   useEffect(() => setSearch(params.get('search') ?? ''), [params]);
 
   // Показываем постоянную подсказку на уровне приложения, а не теряем её в компоненте, который получил 401.
-  // API client dispatches this event after a 401 on a protected endpoint; оболочка показывает сообщение на уровне всего приложения.
+  // Клиент API отправляет это событие при ответе 401 защищённого endpoint; оболочка показывает уведомление независимо от того, какая страница получила ошибку.
   useEffect(() => {
     const handleSessionExpired = () => setSessionExpired(true);
     window.addEventListener('mangalib:session-expired', handleSessionExpired);

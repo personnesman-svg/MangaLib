@@ -41,7 +41,7 @@ export function AdminPage() {
   const [adminPage, setAdminPage] = useState(1);
   const [searchInput, setSearchInput] = useState('');
   const [adminSearch, setAdminSearch] = useState('');
-  // FE-02: frontend consumes Laravel's paginator and asks the server for the selected page/search term.
+  // Пагинацию и поиск выполняет Laravel: интерфейс запрашивает только выбранную страницу и текущую строку поиска.
   const { data, isLoading, isError, error } = useQuery({
     queryKey: ['admin-titles', adminPage, adminSearch],
     queryFn: async () => (await api.get<Paginated<AdminTitle>>('/admin/titles', {
@@ -58,7 +58,7 @@ export function AdminPage() {
   const [pages, setPages] = useState<(File & { uid: string })[]>([]);
   // uid выбранных файлов предотвращают повторное добавление одного native FileList Ant Design в state.
   const pageFileIds = useRef(new Set<string>());
-  // Отвергнутые по batch limit uid хранятся отдельно, чтобы не появлялись повторно при обработке событий Upload.
+  // UID файлов, отклонённых из-за лимита партии, хранятся отдельно и не добавляются повторно при следующих событиях Upload.
   const ignoredPageFileIds = useRef(new Set<string>());
   const [uploadPercent, setUploadPercent] = useState(0);
   const [form] = Form.useForm();
@@ -77,7 +77,7 @@ export function AdminPage() {
       return true;
     },
   };
-  // Сборка выполняется по всей native selection batch за один проход: так сохраняется реальный порядок выбора в диалоге файлов.
+  // Вся исходная партия выбранных файлов обрабатывается за один проход, чтобы сохранить порядок выбора в диалоге файлов.
   const pageUploadProps: UploadProps = {
     multiple: true,
     beforeUpload: (file, fileList) => {
@@ -104,9 +104,7 @@ export function AdminPage() {
     },
   };
 
-  // Массивы кодируются как key[] для Laravel; пустой alternative_names требует отдельного флага, иначе multipart не передаст пустой список.
-  // Обложка добавляется отдельной частью multipart/form-data.
-  // Собирает поля и изображения в multipart; пустой список альтернативных имён требует отдельного флага для Laravel.
+  // Сериализует массивы как key[]; пустой список alternative_names передаёт через clear_alternative_names, обложка отправляется отдельной частью multipart.
   const saveTitle = useMutation({
     mutationFn: async (values: Record<string, unknown>) => {
       const body = new FormData();
@@ -186,8 +184,7 @@ export function AdminPage() {
     },
     onError: (e) => message.error(apiError(e)),
   });
-  // Создание главы отправляет выбранные изображения одним multipart-запросом; сервер сам присваивает номера страниц.
-  // Создаёт главу одним multipart-запросом; порядок файлов сохраняется, а номера страниц назначает сервер.
+  // Создаёт главу одним multipart-запросом: порядок выбранных изображений сохраняется, а номера страниц назначает сервер.
   const saveChapter = useMutation({
     mutationFn: async (values: { number: number; name?: string; is_published?: boolean }) => {
       if (!chapterModal) return;

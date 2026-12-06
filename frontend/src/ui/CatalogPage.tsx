@@ -17,7 +17,7 @@ export function CatalogPage() {
   const [sort, setSort] = useState(params.get('sort') ?? 'updated');
   const [genre, setGenre] = useState(params.get('genre') ?? '');
   const [type, setType] = useState(params.get('type') ?? '');
-  // Back/forward navigation and shared links restore form controls from the URL.
+  // При переходе назад/вперёд и открытии общей ссылки значения фильтров восстанавливаются из URL.
   useEffect(() => {
     setSearch(params.get('search') ?? '');
     setStatus(params.get('status') ?? '');
@@ -32,7 +32,7 @@ export function CatalogPage() {
     staleTime: 60_000,
   });
 
-  // Search/sort/filter/page are part of the key, so each URL state has its own cached result.
+  // Поиск, сортировка, фильтры и страница входят в ключ кэша: каждому состоянию URL соответствует свой результат.
   const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['titles', params.toString()],
     queryFn: () => getTitles({

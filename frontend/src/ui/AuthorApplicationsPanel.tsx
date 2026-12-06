@@ -47,7 +47,7 @@ export function AuthorApplicationsPanel() {
     queryFn: async () => (await api.get<{ data: AuthorApplication[] }>('/admin/author-applications', { params: { status: statusFilter, per_page: 100 } })).data.data,
   });
   // Меняет статус заявки на сервере; после успеха инвалидирует кеш списка заявок и тайтлов.
-  // Review меняет роль и статус заявки; UI отправляет решение, а проверку прав и атомарность обеспечивает сервер.
+  // Одобрение меняет роль пользователя и статус заявки; сервер повторно проверяет права и выполняет изменение атомарно.
   const review = useMutation({
     mutationFn: async (input: { application: AuthorApplication; status: 'approved' | 'rejected'; admin_note?: string }) =>
       api.post(`/admin/author-applications/${input.application.id}/review`, { status: input.status, admin_note: input.admin_note }),

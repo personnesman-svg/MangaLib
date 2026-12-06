@@ -4,8 +4,8 @@
  */
 import { useRef, useState } from 'react';
 import {
-  Alert, Button, Checkbox, Empty, Form, Input, InputNumber, Modal, Popconfirm,
-  Progress, Result, Select, Space, Spin, Table, Tag, Typography, Upload, message,
+  App, Alert, Button, Checkbox, Empty, Form, Input, InputNumber, Modal, Popconfirm,
+  Progress, Result, Select, Space, Spin, Table, Tag, Typography, Upload,
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import type { UploadProps } from 'antd';
@@ -74,6 +74,7 @@ function reviewLabel(status: AuthorTitle['review_status']) {
 
 /** Раздел для запроса роли автора; при роли author показывает рабочее пространство, при admin — ссылку в админку. */
 export function AuthorPage() {
+  const { message } = App.useApp();
   const { user, refresh } = useAuth();
   const client = useQueryClient();
 
@@ -162,6 +163,7 @@ export function AuthorPage() {
 
 /** Кабинет одобренного автора: список принадлежащих ему тайтлов, формы правки, создание глав и загрузка страниц. */
 function AuthorWorkspace() {
+  const { message } = App.useApp();
   const client = useQueryClient();
   const [titleModal, setTitleModal] = useState(false);
   const [editing, setEditing] = useState<AuthorTitle | null>(null);

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, Button, Input, InputNumber, Modal, Popconfirm, Select, Space, Table, Tag, Typography, message } from 'antd';
+import { App, Alert, Button, Input, InputNumber, Modal, Popconfirm, Select, Space, Table, Tag, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { DeleteOutlined, EditOutlined, EyeInvisibleOutlined, EyeOutlined } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -25,6 +25,7 @@ function errorText(error: unknown): string {
 }
 
 export function AdminCommentsPanel() {
+  const { message } = App.useApp();
   const client = useQueryClient();
   const [titleId, setTitleId] = useState<number | undefined>();
   const [userId, setUserId] = useState<number | undefined>();

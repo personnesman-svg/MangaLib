@@ -4,7 +4,7 @@
  */
 import { useMemo, useRef, useState } from 'react';
 // AUDIT: FE-03 — используется статический message API antd; в React 19/antd v5 совместимость и контекст темы требуют проверки в браузере.
-import { Alert, Button, Checkbox, Form, Input, InputNumber, Modal, Popconfirm, Select, Space, Table, Tag, Typography, Upload, Progress, message } from 'antd';
+import { Alert, Button, Checkbox, Form, Input, InputNumber, Modal, Popconfirm, Select, Space, Table, Tag, Typography, Upload, Progress, App } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import type { UploadProps } from 'antd';
 import { PlusOutlined, UploadOutlined, EditOutlined, DeleteOutlined, BookOutlined, CheckOutlined, CloseOutlined } from '@ant-design/icons';
@@ -32,6 +32,7 @@ function apiError(error: unknown) {
 }
 /** Главная админ-страница. React Query загружает данные, useMutation выполняет CRUD/модерацию, FormData отправляет изображения. */
 export function AdminPage() {
+  const { message } = App.useApp();
   const client = useQueryClient();
   const [adminPage, setAdminPage] = useState(1);
   const [searchInput, setSearchInput] = useState('');

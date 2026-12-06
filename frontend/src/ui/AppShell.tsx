@@ -2,16 +2,16 @@
  * Назначение: Общая оболочка страниц: шапка, навигация, поиск, меню пользователя и выход из аккаунта.
  * Компонент/модуль работает в браузере; сетевые запросы и побочные эффекты отмечены рядом с соответствующим кодом.
  */
-import { Alert, Layout, Menu, Input, Typography, Space, Button, Dropdown, Avatar } from 'antd';
+import { Alert, App, Layout, Menu, Input, Typography, Space, Button, Dropdown, Avatar } from 'antd';
 import { BookOutlined, SearchOutlined, UserOutlined, LogoutOutlined, SettingOutlined, HeartOutlined, FormOutlined } from '@ant-design/icons';
 import { useEffect, useState } from 'react';
 import { Link, Outlet, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../auth/AuthProvider';
-import { message } from 'antd';
 
 const { Header, Content, Footer } = Layout;
 /** Общая рамка всех экранов: формирует меню по роли пользователя и показывает вложенный экран через Outlet. */
 export function AppShell() {
+  const { message } = App.useApp();
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const [search, setSearch] = useState(params.get('search') ?? '');

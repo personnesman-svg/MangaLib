@@ -3,7 +3,7 @@
  * Нативный порядок выбора файлов сохраняется до отправки; page_number назначается сервером.
  */
 import { useRef, useState } from 'react';
-import { Alert, Button, Empty, Modal, Popconfirm, Progress, Space, Spin, Tag, Typography, Upload, message } from 'antd';
+import { App, Alert, Button, Empty, Modal, Popconfirm, Progress, Space, Spin, Tag, Typography, Upload } from 'antd';
 import type { UploadProps } from 'antd';
 import {
   DeleteOutlined, UploadOutlined, EyeOutlined, EyeInvisibleOutlined,
@@ -47,6 +47,7 @@ export function ChapterManager({
   basePath?: 'admin' | 'author';
   authorSubmitted?: boolean;
 }) {
+  const { message } = App.useApp();
   const client = useQueryClient();
   const routeBase = '/' + basePath;
   const [uploadTarget, setUploadTarget] = useState<AdminChapter | null>(null);

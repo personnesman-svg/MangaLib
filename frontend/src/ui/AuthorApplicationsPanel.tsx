@@ -3,8 +3,7 @@
  * Компонент/модуль работает в браузере; сетевые запросы и побочные эффекты отмечены рядом с соответствующим кодом.
  */
 import { useState } from 'react';
-// AUDIT: FE-03 — сообщения вызываются статическим API antd, а не через App.useApp().
-import { Alert, Button, Input, Modal, Popconfirm, Select, Space, Table, Tag, Typography, message } from 'antd';
+import { App, Alert, Button, Input, Modal, Popconfirm, Select, Space, Table, Tag, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { CheckOutlined, CloseOutlined, ReloadOutlined } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -37,6 +36,7 @@ function apiError(error: unknown): string {
 
 /** Таблица заявок авторов: фильтрует по статусу и позволяет администратору одобрить либо отклонить заявку. */
 export function AuthorApplicationsPanel() {
+  const { message } = App.useApp();
   const client = useQueryClient();
   const [rejecting, setRejecting] = useState<AuthorApplication | null>(null);
   const [adminNote, setAdminNote] = useState('');

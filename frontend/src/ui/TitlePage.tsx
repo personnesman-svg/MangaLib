@@ -3,7 +3,7 @@
  * Компонент/модуль работает в браузере; сетевые запросы и побочные эффекты отмечены рядом с соответствующим кодом.
  */
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Button, Descriptions, Empty, Form, Input, Popconfirm, Skeleton, Tag, Typography, message, Space } from 'antd';
+import { App, Alert, Button, Descriptions, Empty, Form, Input, Popconfirm, Skeleton, Tag, Typography, Space } from 'antd';
 import { ArrowLeftOutlined, HeartOutlined, EyeOutlined, SendOutlined, EditOutlined, DeleteOutlined } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
@@ -15,6 +15,7 @@ import axios from 'axios';
 type CommentItem = { id: number; content: string; created_at: string; edited_at: string | null; user: { id: number; name: string }; replies?: CommentItem[] };
 /** Экран тайтла: детали, список глав, закладки и форма комментариев/ответов. */
 export function TitlePage() {
+  const { message } = App.useApp();
   const { slug = '' } = useParams();
   const { user } = useAuth();
   const client = useQueryClient();

@@ -3,8 +3,7 @@
  * Компонент/модуль работает в браузере; сетевые запросы и побочные эффекты отмечены рядом с соответствующим кодом.
  */
 import { useState } from 'react';
-// AUDIT: FE-03 — статический message.success требует проверки совместимости с React 19 и контекстом antd App.
-import { Alert, Button, Checkbox, Form, Input, Typography, message } from 'antd';
+import { App, Alert, Button, Checkbox, Form, Input, Typography } from 'antd';
 import { LockOutlined, MailOutlined, UserOutlined } from '@ant-design/icons';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import axios from 'axios';
@@ -14,6 +13,7 @@ import { useAuth } from '../auth/AuthProvider';
 type Values = { name?: string; email: string; password: string; password_confirmation?: string; remember?: boolean };
 /** Рисует форму входа или регистрации по query-параметру mode и использует методы AuthProvider. */
 export function AuthPage() {
+  const { message } = App.useApp();
   const [searchParams] = useSearchParams();
   const isRegister = searchParams.get('mode') === 'register';
   const [error, setError] = useState('');

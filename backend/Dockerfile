@@ -61,7 +61,8 @@ RUN set -eux; \
 WORKDIR /var/www/html
 COPY --from=vendor /app /var/www/html/
 
-RUN mkdir -p storage/app/public storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs bootstrap/cache \
+# Laravel optimize включает view:cache; API-only приложение не хранит Blade templates, но Laravel ожидает существующий каталог views.
+RUN mkdir -p resources/views storage/app/public storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs bootstrap/cache \
     && chown -R www-data:www-data storage bootstrap/cache
 
 EXPOSE 9000

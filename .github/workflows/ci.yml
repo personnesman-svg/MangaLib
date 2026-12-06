@@ -133,3 +133,31 @@ jobs:
 
       - name: Build all images without cache
         run: docker compose build --no-cache
+
+      - name: Start local Compose stack
+        run: |
+          APP_KEY="base64:$(openssl rand -base64 32 | tr -d '\n')"
+          sed -i "s|^APP_KEY=.*|APP_KEY=${APP_KEY}|" .env
+          docker compose up -d
+          docker compose ps
+
+      - name: Smoke test API through Nginx
+        run: |
+          for attempt in $(seq 1 60); do
+            if curl --fail --silent --max-time 2 http://127.0.0.1:8080/api/health -o /tmp/api-health.json 2>/dev/null; then
+              cat /tmp/api-health.json
+              grep -q '"status":"ok"' /tmp/api-health.json
+              exit 0
+            fi
+            sleep 2
+          done
+          docker compose logs backend nginx db
+          exit 1
+
+      - name: Show Compose service status
+        if: always()
+        run: docker compose ps
+
+      - name: Stop local Compose stack
+        if: always()
+        run: docker compose down --volumes --remove-orphans

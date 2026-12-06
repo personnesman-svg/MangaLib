@@ -16,9 +16,11 @@ export function AppShell() {
   const [params] = useSearchParams();
   const [search, setSearch] = useState(params.get('search') ?? '');
   const [sessionExpired, setSessionExpired] = useState(false);
+  // Восстанавливаем значение input из URL при browser back/forward и переходах из каталога с фильтрами.
   useEffect(() => setSearch(params.get('search') ?? ''), [params]);
 
   // Показываем постоянную подсказку на уровне приложения, а не теряем её в компоненте, который получил 401.
+  // API client dispatches this event after a 401 on a protected endpoint; оболочка показывает сообщение на уровне всего приложения.
   useEffect(() => {
     const handleSessionExpired = () => setSessionExpired(true);
     window.addEventListener('mangalib:session-expired', handleSessionExpired);
@@ -33,6 +35,7 @@ export function AppShell() {
   // Вызывает серверный logout; после успешного завершения возвращает браузер в каталог.
   async function handleLogout() { try { await logout(); message.success('Ты вышел из аккаунта.'); navigate('/'); } catch { message.error('Не удалось выйти.'); } }
   // Набор пунктов зависит от роли: user подаёт заявку, author видит кабинет, admin — админку.
+  // Навигация отражает роль пользователя для удобства, но реальные права проверяются server middleware и ownership checks.
   const menuItems = [
     ...(user ? [{ key: 'library', icon: <HeartOutlined />, label: 'Моя библиотека', onClick: () => navigate('/library') }] : []),
     ...(user?.role === 'user' ? [{ key: 'author-application', icon: <FormOutlined />, label: 'Стать автором', onClick: () => navigate('/author') }] : []),

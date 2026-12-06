@@ -13,7 +13,12 @@ type LibraryResponse = {
   history: { title: { id: number; slug: string; name: string; cover_url: string | null }; chapter: { id: number; number: string } | null; page_number: number; last_read_at: string | null }[];
 };
 /** Загружает личную библиотеку через React Query и отображает закладки/историю со ссылками на тайтлы и главы. */
+/**
+ * Одна серверная выборка отдаёт закладки и историю; видимость unpublished контента фильтруется backend,
+ * поэтому этот экран не должен самостоятельно скрывать отдельные главы на основании client state.
+ */
 export function LibraryPage() {
+  // Ключ кэша отделён от общих каталогов: после смены сессии обновляется именно приватная библиотека.
   const { data, isLoading, isError } = useQuery({ queryKey: ['library'], queryFn: async () => (await api.get<LibraryResponse>('/library')).data });
   if (isLoading) return <Skeleton active />;
   if (isError || !data) return <Alert type="error" showIcon message="Не удалось загрузить библиотеку. Войди в аккаунт и повтори попытку." />;

@@ -15,6 +15,7 @@ type Values = { name?: string; email: string; password: string; password_confirm
 export function AuthPage() {
   const { message } = App.useApp();
   const [searchParams] = useSearchParams();
+  // Режим формы — часть URL, поэтому /login?mode=register можно открыть и передать напрямую.
   const isRegister = searchParams.get('mode') === 'register';
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -28,6 +29,7 @@ export function AuthPage() {
       else await login({ email: values.email, password: values.password, remember: values.remember });
       message.success(isRegister ? 'Аккаунт создан.' : 'Вход выполнен.'); navigate('/');
     } catch (e) {
+      // Laravel может вернуть errors по отдельным полям валидации; агрегируем их, чтобы не терять сообщение сервера.
       if (axios.isAxiosError(e)) {
         const errors = e.response?.data?.errors as Record<string, string[]> | undefined;
         setError(errors ? Object.values(errors).flat().join(' ') : (e.response?.data?.message ?? 'Не удалось выполнить запрос.'));

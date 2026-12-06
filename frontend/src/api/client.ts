@@ -5,6 +5,7 @@
 import axios, { type AxiosError, type InternalAxiosRequestConfig } from 'axios';
 
 /** Общая конфигурация Axios; upload-вызовы явно переопределяют timeout и задают прогресс. */
+// Все API-вызовы должны идти через один instance, чтобы не расходились credentials, XSRF и interceptor поведение.
 export const api = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL ?? '/api',
   headers: { Accept: 'application/json' },

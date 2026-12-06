@@ -12,7 +12,7 @@ import { router } from './router';
 import 'antd/dist/reset.css';
 import './styles.css';
 
-// QueryClient кэширует серверные данные; свежесть запроса по умолчанию 15 секунд, повтор — один раз.
+// Один QueryClient на всё SPA: страницы разделяют данные, а mutation invalidation обновляет общие списки. staleTime снижает повторные GET при навигации.
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1, staleTime: 15_000, refetchOnWindowFocus: false } } });
 // React монтируется в div#root из index.html. StrictMode в dev помогает замечать небезопасные побочные эффекты.
 ReactDOM.createRoot(document.getElementById('root')!).render(

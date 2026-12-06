@@ -41,11 +41,13 @@ export function AuthorApplicationsPanel() {
   const [rejecting, setRejecting] = useState<AuthorApplication | null>(null);
   const [adminNote, setAdminNote] = useState('');
   const [statusFilter, setStatusFilter] = useState<'pending' | 'approved' | 'rejected' | 'all'>('pending');
+  // Отдельный query key на каждый фильтр не смешивает pending/approved/rejected списки в одном кеше.
   const query = useQuery({
     queryKey: ['admin-author-applications', statusFilter],
     queryFn: async () => (await api.get<{ data: AuthorApplication[] }>('/admin/author-applications', { params: { status: statusFilter, per_page: 100 } })).data.data,
   });
   // Меняет статус заявки на сервере; после успеха инвалидирует кеш списка заявок и тайтлов.
+  // Review меняет роль и статус заявки; UI отправляет решение, а проверку прав и атомарность обеспечивает сервер.
   const review = useMutation({
     mutationFn: async (input: { application: AuthorApplication; status: 'approved' | 'rejected'; admin_note?: string }) =>
       api.post(`/admin/author-applications/${input.application.id}/review`, { status: input.status, admin_note: input.admin_note }),
@@ -108,6 +110,7 @@ export function AuthorApplicationsPanel() {
       locale={{ emptyText: statusFilter === 'pending' ? 'Заявок на рассмотрении пока нет.' : 'Заявок в этой категории пока нет.' }}
       expandable={{ expandedRowRender: (item) => <div className="author-application-details"><Typography.Text strong>План автора</Typography.Text><p>{item.motivation}</p>{item.social_links && <><Typography.Text strong>Ссылки</Typography.Text><p>{item.social_links}</p></>}</div> }}
     />
+    {/* Отказ оформляется отдельной формой, чтобы admin_note попал в API и стал виден заявителю в кабинете. */}
     <Modal
       title={`Отклонить заявку · ${rejecting?.pen_name ?? ''}`}
       open={!!rejecting}

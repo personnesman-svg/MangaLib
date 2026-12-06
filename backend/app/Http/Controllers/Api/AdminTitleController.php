@@ -84,17 +84,21 @@ class AdminTitleController extends Controller
         $data['reviewed_at'] = $data['is_published'] ? now() : null;
         $data['first_published_at'] = $data['is_published'] ? now() : null;
 
-        // AUDIT: BE-06 — обложка записывается внутри транзакции БД; rollback сам по себе не откатывает файловую систему.
-        return DB::transaction(function () use ($data, $genreNames, $cover) {
-            $title = MangaTitle::create($data);
-            $this->syncGenres($title, $genreNames);
-            if ($cover) {
-                // ImageStorage limits pixel dimensions, normalizes supported formats to WebP and drops embedded metadata.
-                $path = $this->imageStorage->store($cover, "titles/{$title->id}", 1600, 2400);
-                $title->update(['cover_path' => $path]);
-            }
-            return response()->json(['data' => $title->load('genres')], 201);
-        });
+        $storedCoverPath = null;
+        try {
+            return DB::transaction(function () use ($data, $genreNames, $cover, &$storedCoverPath) {
+                $title = MangaTitle::create($data);
+                $this->syncGenres($title, $genreNames);
+                if ($cover) {
+                    $storedCoverPath = $this->imageStorage->store($cover, "titles/{$title->id}", 1600, 2400);
+                    $title->update(['cover_path' => $storedCoverPath]);
+                }
+                return response()->json(['data' => $title->load('genres')], 201);
+            });
+        } catch (\Throwable $exception) {
+            if ($storedCoverPath !== null) Storage::disk('public')->delete($storedCoverPath);
+            throw $exception;
+        }
     }
 
     /**
@@ -134,16 +138,27 @@ class AdminTitleController extends Controller
             $data['reviewed_at'] = null;
         }
 
-        // AUDIT: BE-06 — старая обложка удаляется до DB commit; при ошибке фиксации новая/старая файловая версия может разойтись с БД.
-        DB::transaction(function () use ($title, $data, $genreNames, $cover) {
-            $title->update($data);
-            if (is_array($genreNames)) $this->syncGenres($title, $genreNames);
-            if ($cover) {
-                $newPath = $this->imageStorage->store($cover, "titles/{$title->id}", 1600, 2400);
-                if ($title->cover_path) Storage::disk('public')->delete($title->cover_path);
-                $title->update(['cover_path' => $newPath]);
-            }
-        });
+        $oldCoverPath = $title->cover_path;
+        $newCoverPath = null;
+        try {
+            DB::transaction(function () use ($title, $data, $genreNames, $cover, &$newCoverPath) {
+                $title->update($data);
+                if (is_array($genreNames)) $this->syncGenres($title, $genreNames);
+                if ($cover) {
+                    $newCoverPath = $this->imageStorage->store($cover, "titles/{$title->id}", 1600, 2400);
+                    $title->update(['cover_path' => $newCoverPath]);
+                }
+            });
+        } catch (\Throwable $exception) {
+            if ($newCoverPath !== null) Storage::disk('public')->delete($newCoverPath);
+            throw $exception;
+        }
+
+        // Remove the previous cover only after the new database reference has committed.
+        if ($newCoverPath !== null && $oldCoverPath !== null && $oldCoverPath !== $newCoverPath) {
+            Storage::disk('public')->delete($oldCoverPath);
+        }
+
         return response()->json(['data' => $title->fresh()->load('genres')]);
     }
 
@@ -182,9 +197,12 @@ class AdminTitleController extends Controller
      */
     public function destroy(MangaTitle $title)
     {
+        $chapterIds = $title->chapters()->pluck('id')->all();
+        DB::transaction(fn () => $title->delete());
+
+        // The database cascade commits before the related files are removed.
         Storage::disk('public')->deleteDirectory("titles/{$title->id}");
-        foreach ($title->chapters as $chapter) Storage::disk('public')->deleteDirectory("chapters/{$chapter->id}");
-        $title->delete();
+        foreach ($chapterIds as $chapterId) Storage::disk('public')->deleteDirectory("chapters/{$chapterId}");
         return response()->noContent();
     }
 

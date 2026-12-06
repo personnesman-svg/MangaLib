@@ -28,7 +28,10 @@ class MangaChapter extends Model
             return '0';
         }
 
-        $formatted = rtrim(rtrim((string) $value, '0'), '.');
+        $formatted = (string) $value;
+        if (str_contains($formatted, '.')) {
+            $formatted = rtrim(rtrim($formatted, '0'), '.');
+        }
 
         return $formatted === '' ? '0' : $formatted;
     }

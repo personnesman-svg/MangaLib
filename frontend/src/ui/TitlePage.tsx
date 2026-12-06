@@ -3,11 +3,11 @@
  * Компонент/модуль работает в браузере; сетевые запросы и побочные эффекты отмечены рядом с соответствующим кодом.
  */
 import { useEffect, useRef, useState } from 'react';
-import { App, Alert, Button, Descriptions, Empty, Form, Input, Popconfirm, Skeleton, Tag, Typography, Space } from 'antd';
+import { App, Alert, Button, Descriptions, Empty, Form, Input, Pagination, Popconfirm, Skeleton, Tag, Typography, Space } from 'antd';
 import { ArrowLeftOutlined, HeartOutlined, EyeOutlined, SendOutlined, EditOutlined, DeleteOutlined } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
-import { api, csrf, getTitle, type TitleDetails } from '../api/client';
+import { api, csrf, getTitle, type Paginated, type TitleDetails } from '../api/client';
 import { useAuth } from '../auth/AuthProvider';
 import axios from 'axios';
 
@@ -23,6 +23,7 @@ export function TitlePage() {
   const [replyTo, setReplyTo] = useState<CommentItem | null>(null);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [editContent, setEditContent] = useState('');
+  const [commentsPage, setCommentsPage] = useState(1);
   const lastViewedTitle = useRef<number | null>(null);
   const [form] = Form.useForm();
   // AUDIT: FE-07 — при любой ошибке (включая 404) экран показывает одно общее сообщение без разбора статуса.
@@ -40,8 +41,12 @@ export function TitlePage() {
     queryFn: async () => (await api.get<{ bookmarks: { id: number }[]; history: unknown[] }>('/library')).data,
   });
   const isBookmarked = !!data && !!library.data?.bookmarks.some((item) => item.id === data.id);
-  // AUDIT: FE-07 — клиент получает только первую страницу пагинатора комментариев; UI не предлагает следующую.
-  const comments = useQuery({ queryKey: ['comments', data?.id], enabled: !!data?.id, queryFn: async () => (await api.get<{ data: { data: CommentItem[] } }>(`/titles/${data!.id}/comments`)).data.data.data });
+  // Загружает выбранную страницу комментариев вместе с серверной пагинацией и вложенными ответами.
+  const comments = useQuery({
+    queryKey: ['comments', data?.id, commentsPage],
+    enabled: !!data?.id,
+    queryFn: async () => (await api.get<{ data: Paginated<CommentItem> }>(`/titles/${data!.id}/comments`, { params: { page: commentsPage } })).data.data,
+  });
   // View counting is a dedicated POST and is guarded against React StrictMode's effect replay.
   useEffect(() => {
     if (!data || lastViewedTitle.current === data.id) return;
@@ -61,7 +66,7 @@ export function TitlePage() {
   // Переключает закладку через POST/DELETE и после успеха обновляет кэш библиотеки.
   const bookmark = useMutation({ mutationFn: async () => { await csrf(); return isBookmarked ? api.delete(`/library/bookmarks/${data?.id}`) : api.post(`/library/bookmarks/${data?.id}`); }, onSuccess: async () => { message.success(isBookmarked ? 'Удалено из библиотеки.' : 'Добавлено в библиотеку.'); await client.invalidateQueries({ queryKey: ['library'] }); }, onError: (e) => message.error(axios.isAxiosError(e) ? e.response?.data?.message ?? 'Не удалось добавить закладку.' : 'Не удалось добавить закладку.') });
   // Отправляет новый комментарий или ответ; перед POST получает актуальную CSRF-cookie.
-  const postComment = useMutation({ mutationFn: async (values: { content: string; parent_id?: number }) => { await csrf(); return api.post(`/titles/${data?.id}/comments`, values); }, onSuccess: async () => { form.resetFields(); setReplyTo(null); setCommentError(''); await client.invalidateQueries({ queryKey: ['comments', data?.id] }); message.success('Комментарий добавлен.'); }, onError: (e) => setCommentError(axios.isAxiosError(e) ? Object.values((e.response?.data?.errors ?? {}) as Record<string, string[]>).flat().join(' ') || e.response?.data?.message || 'Не удалось отправить комментарий.' : 'Не удалось отправить комментарий.') });
+  const postComment = useMutation({ mutationFn: async (values: { content: string; parent_id?: number }) => { await csrf(); return api.post(`/titles/${data?.id}/comments`, values); }, onSuccess: async () => { form.resetFields(); setReplyTo(null); setCommentError(''); setCommentsPage(1); await client.invalidateQueries({ queryKey: ['comments', data?.id] }); message.success('Комментарий добавлен.'); }, onError: (e) => setCommentError(axios.isAxiosError(e) ? Object.values((e.response?.data?.errors ?? {}) as Record<string, string[]>).flat().join(' ') || e.response?.data?.message || 'Не удалось отправить комментарий.' : 'Не удалось отправить комментарий.') });
   const updateComment = useMutation({
     mutationFn: async (input: { id: number; content: string }) => {
       await csrf();
@@ -83,6 +88,7 @@ export function TitlePage() {
     onSuccess: async () => {
       message.success('Комментарий удалён.');
       setEditingId(null);
+      if ((comments.data?.data.length ?? 0) === 1 && commentsPage > 1) setCommentsPage((current) => current - 1);
       await client.invalidateQueries({ queryKey: ['comments', data?.id] });
     },
     onError: (error) => message.error(axios.isAxiosError(error) ? error.response?.data?.message ?? 'Не удалось удалить комментарий.' : 'Не удалось удалить комментарий.'),
@@ -131,7 +137,7 @@ export function TitlePage() {
         {commentError && <Alert type="error" message={commentError} className="modal-alert" />}
         <Button type="primary" htmlType="submit" icon={<SendOutlined />} loading={postComment.isPending}>{replyTo ? 'Ответить' : 'Отправить'}</Button>
       </Form> : <Alert type="info" message="Войди в аккаунт, чтобы оставлять комментарии." />}
-      {comments.isLoading ? <Skeleton active /> : comments.data?.length ? comments.data.map((comment) => <div className="comment-item" key={comment.id}>
+      {comments.isLoading ? <Skeleton active /> : comments.isError ? <Alert type="error" showIcon message="Не удалось загрузить комментарии." description={comments.error instanceof Error ? comments.error.message : 'Ошибка запроса.'} /> : comments.data?.data.length ? comments.data.data.map((comment) => <div className="comment-item" key={comment.id}>
         <strong>{comment.user.name}</strong>
         {editingId === comment.id
           ? <><Input.TextArea value={editContent} onChange={(event) => setEditContent(event.target.value)} rows={3} maxLength={3000} showCount /><Space><Button size="small" type="primary" loading={updateComment.isPending} disabled={!editContent.trim()} onClick={() => updateComment.mutate({ id: comment.id, content: editContent })}>Сохранить</Button><Button size="small" onClick={() => setEditingId(null)}>Отмена</Button></Space></>
@@ -156,6 +162,14 @@ export function TitlePage() {
           </Space>
         </div>)}
       </div>) : <Empty description="Комментариев пока нет." />}
+      {comments.data && comments.data.total > comments.data.per_page && <Pagination
+        className="comments-pagination"
+        current={comments.data.current_page}
+        pageSize={comments.data.per_page}
+        total={comments.data.total}
+        showSizeChanger={false}
+        onChange={setCommentsPage}
+      />}
     </section>
   </div>;
 }

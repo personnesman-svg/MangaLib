@@ -24,8 +24,6 @@ class AuthController extends Controller
     {
         $data = $request->validate([
             'name' => ['required', 'string', 'min:2', 'max:80'],
-            // AUDIT: SEC-01 — правило unique раскрывает, занят ли email, через различающуюся ошибку валидации.
-            // AUDIT: SEC-01 — регистрация не требует подтверждения email, а проверка уникальности сообщает о существовании адреса.
             'email' => ['required', 'email:rfc', 'max:190', 'unique:users,email'],
             'password' => ['required', 'string', 'min:10', 'confirmed'],
         ]);
@@ -53,7 +51,7 @@ class AuthController extends Controller
         $credentials['email'] = mb_strtolower($credentials['email']);
 
         if (!Auth::attempt($credentials, (bool) $request->boolean('remember'))) {
-            throw ValidationException::withMessages(['email' => ['Неверный email или пароль.']]);
+            throw ValidationException::withMessages(['email' => ['Не удалось войти. Проверьте email и пароль.']]);
         }
 
         $request->session()->regenerate();

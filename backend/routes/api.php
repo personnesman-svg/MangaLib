@@ -27,9 +27,8 @@ Route::get('/health', fn () => response()->json(['status' => 'ok']));
 
 // Регистрация и вход открыты; после входа /me, logout и заявки защищены Sanctum cookie-сессией.
 Route::prefix('auth')->group(function () {
-    Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:5,1');
-    // AUDIT: SEC-01 — текущий throttle задан на маршрут и в типовой конфигурации привязан к IP, без отдельного ключа email.
-    Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
+    Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:register');
+    Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:login');
     Route::middleware('auth:sanctum')->group(function () {
         Route::get('/me', [AuthController::class, 'me']);
         Route::post('/logout', [AuthController::class, 'logout']);

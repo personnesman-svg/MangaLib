@@ -15,6 +15,10 @@
 - Закладки, история чтения, комментарии и ответы на комментарии в API.
 - Docker build для frontend/backend, Nginx, MySQL persistent volume, файловый volume; production-override с Caddy и автоматическим HTTPS.
 
+## Карта архитектуры и комментарии в коде
+
+Актуальная схема модулей, правила доступа, жизненный цикл загрузок, инварианты БД/файлов, frontend data flow, инфраструктура и порядок чтения исходников описаны в [docs/PROJECT_GUIDE.md](docs/PROJECT_GUIDE.md). Старые карты в `docs/CODE_MAP.md` и `proj_info/MangaLib_CODE_MAP.md` сохранены только как указатели на актуальный guide.
+
 ## Локальный запуск
 
 1. Установи Docker Engine и Docker Compose plugin.

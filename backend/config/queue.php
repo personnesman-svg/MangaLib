@@ -1,6 +1,6 @@
 <?php
 /**
- * MangaLib: Настройки очередей заданий, включая database driver.
+ * MangaLib: Laravel fallback — database queue, но docker-compose.yml явно задаёт QUEUE_CONNECTION=redis для app/worker/scheduler. Отдельный worker контейнер обрабатывает Redis queue.
  * Настройки основаны на официальной конфигурации Laravel 12 / Sanctum 4.
  */
 

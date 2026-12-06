@@ -1,6 +1,6 @@
 <?php
 /**
- * MangaLib: Домены SPA, guard и middleware Sanctum для cookie-аутентификации.
+ * MangaLib: stateful domains должны совпадать с frontend origin и настройкой cookie domain; guard web восстанавливает session user, bearer tokens для текущего SPA-flow не используются.
  * Настройки основаны на официальной конфигурации Laravel 12 / Sanctum 4.
  */
 

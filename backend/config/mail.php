@@ -1,6 +1,6 @@
 <?php
 /**
- * MangaLib: Настройки отправки почты для будущих уведомлений и подтверждения email.
+ * MangaLib: default mailer — log, поэтому локальные письма не отправляются наружу. Настоящий SMTP/provider и email verification/password reset flow нужно включать отдельно перед использованием.
  * Настройки основаны на официальной конфигурации Laravel 12 / Sanctum 4.
  */
 

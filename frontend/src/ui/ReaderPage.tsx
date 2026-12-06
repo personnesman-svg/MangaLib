@@ -19,6 +19,7 @@ export function ReaderPage() {
   const client = useQueryClient();
   const [width, setWidth] = useState('900');
   const [mode, setMode] = useState<'scroll' | 'page'>('scroll');
+  const previousMode = useRef<'scroll' | 'page'>('scroll');
   const [pageNumber, setPageNumber] = useState(1);
   const [readerReady, setReaderReady] = useState(false);
   const [readyChapterId, setReadyChapterId] = useState<string | null>(null);
@@ -44,10 +45,19 @@ export function ReaderPage() {
     });
     return () => window.cancelAnimationFrame(readyFrame);
   }, [chapterId, data?.resume_page_number]);
-  // AUDIT: FE-05 — при переключении режима эффект снова скроллит к сохранённой странице, а не обязательно к текущей.
+  // Restore the saved position on chapter load, but use the current page when returning from single-page mode.
   useEffect(() => {
-    if (!data || mode !== 'scroll' || !data.resume_page_number || data.resume_page_number <= 1) return;
-    const frame = window.requestAnimationFrame(() => document.querySelector(`[data-reader-page="${data.resume_page_number}"]`)?.scrollIntoView({ block: 'start' }));
+    if (!data) return;
+    const returningToScroll = mode === 'scroll' && previousMode.current === 'page';
+    previousMode.current = mode;
+    if (mode !== 'scroll') return;
+
+    const targetPage = returningToScroll ? pageNumber : (data.resume_page_number ?? 1);
+    if (targetPage <= 1) return;
+
+    const frame = window.requestAnimationFrame(() => {
+      document.querySelector(`[data-reader-page="${targetPage}"]`)?.scrollIntoView({ block: 'start' });
+    });
     return () => window.cancelAnimationFrame(frame);
   }, [data, mode]);
   useEffect(() => {

@@ -8,7 +8,7 @@ import axios from 'axios';
 export const api = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL ?? '/api',
   headers: { Accept: 'application/json' },
-  // AUDIT: FE-01 — общий тайм-аут 30 секунд применяется также к multipart-загрузкам изображений.
+  // Обычные API-запросы имеют короткий тайм-аут; все multipart-загрузки передают отдельный увеличенный timeout и onUploadProgress.
   timeout: 30_000,
   withCredentials: true,
   withXSRFToken: true,

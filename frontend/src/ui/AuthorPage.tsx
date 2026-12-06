@@ -225,11 +225,14 @@ function AuthorWorkspace() {
         else if (value !== undefined) body.append(key, value === null ? '' : String(value));
       });
       if (cover) body.append('cover', cover);
-      if (editing) await api.post(`/author/titles/${editing.id}`, body);
-      else await api.post('/author/titles', body, {
+      const uploadConfig = {
         timeout: 15 * 60 * 1000,
-        onUploadProgress: (event) => { if (event.total) setUploadPercent(Math.round((event.loaded / event.total) * 100)); },
-      });
+        onUploadProgress: (event: ProgressEvent) => {
+          if (event.total) setUploadPercent(Math.round((event.loaded / event.total) * 100));
+        },
+      };
+      if (editing) await api.post(`/author/titles/${editing.id}`, body, uploadConfig);
+      else await api.post('/author/titles', body, uploadConfig);
     },
     onSuccess: async () => {
       message.success(editing ? 'Изменения отправлены на повторную модерацию.' : 'Тайтл создан и отправлен на модерацию.');

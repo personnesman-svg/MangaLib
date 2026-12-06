@@ -116,8 +116,12 @@ class TitleMetadataTest extends TestCase
 
         $response = $this->actingAs($user)->getJson('/api/library')->assertOk();
 
-        $this->assertCount(1, $response->json('bookmarks'));
-        $this->assertSame($visibleTitle->id, $response->json('bookmarks.0.id'));
+        $this->assertCount(2, $response->json('bookmarks'));
+        $bookmarkIds = collect($response->json('bookmarks'))->pluck('id')->sort()->values()->all();
+        $this->assertSame(
+            collect([$visibleTitle->id, $visibleWithDraftChapter->id])->sort()->values()->all(),
+            $bookmarkIds
+        );
         $this->assertCount(1, $response->json('history'));
         $this->assertSame($visibleTitle->id, $response->json('history.0.title.id'));
     }

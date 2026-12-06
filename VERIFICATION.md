@@ -1,13 +1,13 @@
 # Проверка проекта MangaLib
 
-## Последний подтверждённый CI
+## Последний полностью успешный CI
 
-**Статус: все проверки пройдены.**
+**Статус: все три группы проверок пройдены.**
 
 - Ветка: `debug-and-fix`
-- Проверенный commit: `9e607a229c0535dbce50e73e1b76306819afdb68`
-- GitHub Actions run: [MangaLib CI #90](https://github.com/personnesman-svg/MangaLib/actions/runs/47672915042)
-- Дата завершения: 6 декабря 2026 года
+- Проверенный commit: `24213b6efaf50a3bdab1c4074b79e7c27e8bd912`
+- GitHub Actions run: [MangaLib CI](https://github.com/personnesman-svg/MangaLib/actions/runs/47674010832)
+- Дата: 6 декабря 2026 года
 - Итог: `success`
 
 ### Backend checks — success
@@ -41,7 +41,19 @@ Workflow использует Node.js 22 и выполняет:
 - HTTP smoke-test `/api/health` через Nginx на `http://127.0.0.1:8080`;
 - остановку и очистку тестового Compose stack.
 
-В частности, проверенный Docker build включает каталог `backend/resources/views`, который Laravel ожидает при выполнении `php artisan optimize`, даже если приложение не использует Blade-шаблоны.
+Проверенный Docker build включает каталог `backend/resources/views`, который Laravel ожидает при выполнении `php artisan optimize`, даже если приложение не использует Blade-шаблоны.
+
+## Проверка последующих изменений
+
+Текущий code commit на момент обновления отчёта: `c827c474919b30913e07dbc17f64c9f1377f96ab`.
+
+Для него запущен [MangaLib CI](https://github.com/personnesman-svg/MangaLib/actions/runs/47674582856):
+
+- Backend checks: `success`, включая новый тест запрета второй ожидающей заявки автора.
+- Frontend checks: `success`.
+- Docker configuration and image build: сборка всех образов выполняется; итог запуска Compose и smoke-test ещё не подтверждён.
+
+После завершения этого workflow обнови snapshot выше, если результат изменился.
 
 ## Что этот CI не заменяет
 

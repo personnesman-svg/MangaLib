@@ -12,7 +12,12 @@ class AuthSecurityTest extends TestCase
 
     public function test_public_registration_cannot_assign_privileged_role(): void
     {
-        $response = $this->postJson('/api/auth/register', [
+        config(['sanctum.stateful' => ['localhost:5173']]);
+
+        $response = $this->withHeaders([
+            'Origin' => 'http://localhost:5173',
+            'Referer' => 'http://localhost:5173',
+        ])->postJson('/api/auth/register', [
             'name' => 'Regular User',
             'email' => 'regular@example.test',
             'password' => 'Correct-Horse-Battery-42',

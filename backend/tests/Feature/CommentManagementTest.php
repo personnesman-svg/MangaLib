@@ -86,7 +86,7 @@ class CommentManagementTest extends TestCase
         $this->actingAs($admin)
             ->getJson('/api/admin/comments?is_visible=1')
             ->assertOk()
-            ->assertJsonPath('data.total', 1);
+            ->assertJsonPath('total', 1);
 
         $this->actingAs($admin)
             ->putJson("/api/admin/comments/{$comment->id}", ['is_visible' => false])

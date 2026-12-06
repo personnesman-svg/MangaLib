@@ -1,11 +1,11 @@
 <?php
 
-namespace Tests\\Feature;
+namespace Tests\Feature;
 
-use App\\Models\\AuthorApplication;
-use App\\Models\\User;
-use Illuminate\\Foundation\\Testing\\RefreshDatabase;
-use Tests\\TestCase;
+use App\Models\AuthorApplication;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
 
 class AdminAuthorApplicationSecurityTest extends TestCase
 {
@@ -53,7 +53,8 @@ class AdminAuthorApplicationSecurityTest extends TestCase
     {
         $admin = User::factory()->create();
         $admin->forceFill(['role' => 'admin'])->save();
-        $application = $this->makeApplication(User::factory()->create());
+        $applicant = User::factory()->create();
+        $application = $this->makeApplication($applicant);
 
         $this->actingAs($admin)
             ->postJson("/api/admin/author-applications/{$application->id}/review", [
@@ -67,7 +68,7 @@ class AdminAuthorApplicationSecurityTest extends TestCase
             ])
             ->assertStatus(409);
 
-        $this->assertSame('user', $application->user->fresh()->role);
+        $this->assertSame('user', $applicant->fresh()->role);
         $this->assertSame('rejected', $application->fresh()->status);
     }
 

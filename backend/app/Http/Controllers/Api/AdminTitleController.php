@@ -10,6 +10,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Genre;
 use App\Models\MangaTitle;
+use App\Services\ImageStorage;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -19,6 +20,10 @@ use Illuminate\Validation\Rule;
 /** Контроллер административного CRUD и модерации тайтлов. */
 class AdminTitleController extends Controller
 {
+    public function __construct(private readonly ImageStorage $imageStorage)
+    {
+    }
+
     /**
      * Формирует административный список тайтлов, подключает жанры и владельцев, применяет поиск и серверную пагинацию.
      */
@@ -85,7 +90,7 @@ class AdminTitleController extends Controller
             $this->syncGenres($title, $genreNames);
             if ($cover) {
                 // ImageStorage limits pixel dimensions, normalizes supported formats to WebP and drops embedded metadata.
-                $path = $cover->store("titles/{$title->id}", 'public');
+                $path = $this->imageStorage->store($cover, "titles/{$title->id}", 1600, 2400);
                 $title->update(['cover_path' => $path]);
             }
             return response()->json(['data' => $title->load('genres')], 201);
@@ -134,7 +139,7 @@ class AdminTitleController extends Controller
             $title->update($data);
             if (is_array($genreNames)) $this->syncGenres($title, $genreNames);
             if ($cover) {
-                $newPath = $cover->store("titles/{$title->id}", 'public');
+                $newPath = $this->imageStorage->store($cover, "titles/{$title->id}", 1600, 2400);
                 if ($title->cover_path) Storage::disk('public')->delete($title->cover_path);
                 $title->update(['cover_path' => $newPath]);
             }

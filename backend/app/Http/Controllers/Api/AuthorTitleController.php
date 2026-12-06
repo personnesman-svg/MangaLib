@@ -10,6 +10,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Genre;
 use App\Models\MangaTitle;
+use App\Services\ImageStorage;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -19,6 +20,10 @@ use Illuminate\Validation\Rule;
 /** Контроллер операций автора над принадлежащими ему тайтлами. */
 class AuthorTitleController extends Controller
 {
+    public function __construct(private readonly ImageStorage $imageStorage)
+    {
+    }
+
     /**
      * Возвращает только тайтлы, у которых owner_user_id совпадает с текущим пользователем.
      */
@@ -59,7 +64,7 @@ class AuthorTitleController extends Controller
             $this->syncGenres($title, $genreNames);
             if ($cover) {
                 // ImageStorage limits pixel dimensions, normalizes supported formats to WebP and drops embedded metadata.
-                $path = $cover->store("titles/{$title->id}", 'public');
+                $path = $this->imageStorage->store($cover, "titles/{$title->id}", 1600, 2400);
                 $title->update(['cover_path' => $path]);
             }
 
@@ -107,7 +112,7 @@ class AuthorTitleController extends Controller
             $title->update($data);
             $this->syncGenres($title, $genreNames);
             if ($cover) {
-                $newPath = $cover->store("titles/{$title->id}", 'public');
+                $newPath = $this->imageStorage->store($cover, "titles/{$title->id}", 1600, 2400);
                 if ($title->cover_path) Storage::disk('public')->delete($title->cover_path);
                 $title->update(['cover_path' => $newPath]);
             }

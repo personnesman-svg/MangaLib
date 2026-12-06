@@ -13,6 +13,7 @@ use App\Http\Controllers\Api\AuthorTitleController;
 use App\Http\Controllers\Api\AdminTitleController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CommentController;
+use App\Http\Controllers\Api\AdminCommentController;
 use App\Http\Controllers\Api\GenreController;
 use App\Http\Controllers\Api\LibraryController;
 use App\Http\Controllers\Api\MangaTitleController;
@@ -41,6 +42,7 @@ Route::prefix('auth')->group(function () {
 Route::get('/genres', [GenreController::class, 'index']);
 Route::get('/titles', [MangaTitleController::class, 'index']);
 Route::get('/titles/{slug}', [MangaTitleController::class, 'show']);
+Route::post('/titles/{title}/view', [MangaTitleController::class, 'recordView'])->middleware('throttle:30,1');
 Route::get('/titles/{title}/comments', [CommentController::class, 'index']);
 Route::get('/chapters/{chapter}', [ReaderController::class, 'show']);
 
@@ -52,7 +54,11 @@ Route::middleware(['auth:sanctum', 'author'])->prefix('author')->group(function 
     Route::delete('/titles/{title}', [AuthorTitleController::class, 'destroy']);
     Route::get('/titles/{title}/chapters', [AuthorChapterController::class, 'index']);
     Route::post('/titles/{title}/chapters', [AuthorChapterController::class, 'store']);
-    Route::post('/chapters/{chapter}/pages', [AuthorChapterController::class, 'uploadPages']);
+    Route::post('/chapters/{chapter}/pages', [AuthorChapterController::class, 'uploadPages'])->middleware('throttle:10,1');
+    Route::get('/chapters/{chapter}/pages', [AuthorChapterController::class, 'pages']);
+    Route::put('/chapters/{chapter}/pages/reorder', [AuthorChapterController::class, 'reorderPages'])->middleware('throttle:20,1');
+    Route::delete('/chapters/{chapter}/pages/{page}', [AuthorChapterController::class, 'destroyPage'])->middleware('throttle:20,1');
+    Route::put('/chapters/{chapter}/pages/{page}', [AuthorChapterController::class, 'replacePage'])->middleware('throttle:10,1');
     Route::delete('/chapters/{chapter}', [AuthorChapterController::class, 'destroy']);
 });
 
@@ -64,9 +70,14 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/reader/progress', [ReaderController::class, 'progress']);
     // AUDIT: BE-01 — здесь пока есть только создание комментария; маршрутов hide/delete/report в текущем API нет.
     Route::post('/titles/{title}/comments', [CommentController::class, 'store'])->middleware('throttle:10,1');
+    Route::put('/comments/{comment}', [CommentController::class, 'update'])->middleware('throttle:20,1');
+    Route::delete('/comments/{comment}', [CommentController::class, 'destroy'])->middleware('throttle:10,1');
 
     // Административные маршруты требуют одновременно Sanctum-аутентификацию и роль admin.
     Route::prefix('admin')->middleware('admin')->group(function () {
+        Route::get('/comments', [AdminCommentController::class, 'index'])->middleware('throttle:60,1');
+        Route::put('/comments/{comment}', [AdminCommentController::class, 'update'])->middleware('throttle:30,1');
+        Route::delete('/comments/{comment}', [AdminCommentController::class, 'destroy'])->middleware('throttle:20,1');
         Route::get('/author-applications', [AdminAuthorApplicationController::class, 'index']);
         Route::post('/author-applications/{application}/review', [AdminAuthorApplicationController::class, 'review']);
         Route::post('/titles/{title}/review', [AdminTitleController::class, 'review']);
@@ -77,7 +88,11 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/titles/{title}/chapters', [AdminChapterController::class, 'index']);
         Route::post('/titles/{title}/chapters', [AdminChapterController::class, 'store']);
         Route::put('/chapters/{chapter}', [AdminChapterController::class, 'update']);
-        Route::post('/chapters/{chapter}/pages', [AdminChapterController::class, 'uploadPages']);
+        Route::post('/chapters/{chapter}/pages', [AdminChapterController::class, 'uploadPages'])->middleware('throttle:10,1');
+        Route::get('/chapters/{chapter}/pages', [AdminChapterController::class, 'pages']);
+        Route::put('/chapters/{chapter}/pages/reorder', [AdminChapterController::class, 'reorderPages'])->middleware('throttle:20,1');
+        Route::delete('/chapters/{chapter}/pages/{page}', [AdminChapterController::class, 'destroyPage'])->middleware('throttle:20,1');
+        Route::put('/chapters/{chapter}/pages/{page}', [AdminChapterController::class, 'replacePage'])->middleware('throttle:10,1');
         Route::delete('/chapters/{chapter}', [AdminChapterController::class, 'destroy']);
     });
 });

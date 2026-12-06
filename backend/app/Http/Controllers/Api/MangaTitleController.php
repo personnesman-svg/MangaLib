@@ -9,6 +9,9 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\MangaTitle;
+use App\Models\MangaChapter;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Request;
 
 /** Контроллер публичного каталога и карточки тайтла. */
@@ -44,7 +47,7 @@ class MangaTitleController extends Controller
         if (!empty($validated['type'])) $query->where('content_type', $validated['type']);
         if (!empty($validated['year'])) $query->where('release_year', $validated['year']);
         if (!empty($validated['genre'])) $query->whereHas('genres', fn ($q) => $q->where('slug', $validated['genre'])->orWhere('name', $validated['genre']));
-        // AUDIT: BE-02 — сортировка updated использует updated_at тайтла; публикация новой главы это поле здесь не обновляет.
+        // Публикация/обновление глав отдельно обновляет updated_at тайтла.
         match ($validated['sort'] ?? 'updated') {
             'popular' => $query->orderByDesc('view_count')->orderByDesc('updated_at'),
             'name' => $query->orderBy('name'),
@@ -65,7 +68,7 @@ class MangaTitleController extends Controller
             'is_colored' => $title->is_colored,
             'cover_url' => $title->cover_path ? asset('storage/' . $title->cover_path) : null,
             'status' => $title->status, 'genres' => $title->genres->pluck('name')->values(),
-            'latest_chapter' => $title->latest_chapter_number,
+            'latest_chapter' => $title->latest_chapter_number !== null ? MangaChapter::formatNumber($title->latest_chapter_number) : null,
             'view_count' => $title->view_count,
             'updated_at' => $title->updated_at?->toISOString(),
         ]);
@@ -75,14 +78,42 @@ class MangaTitleController extends Controller
     /**
      * Находит опубликованный тайтл по slug, подгружает жанры и опубликованные главы, увеличивает счётчик просмотров и формирует JSON.
      */
+
+    /**
+     * Записывает уникальный просмотр опубликованного тайтла.
+     * Для пользователя окно дедупликации — 24 часа, для гостя — 6 часов.
+     * IP используется только внутри HMAC-ключа кэша и не сохраняется в БД.
+     */
+    public function recordView(Request $request, MangaTitle $title)
+    {
+        abort_unless($title->is_published, 404);
+
+        $user = $request->user();
+        if ($user) {
+            $key = "title-view:user:{$user->id}:{$title->id}";
+            $ttl = now()->addDay();
+        } else {
+            $ipHash = hash_hmac('sha256', (string) $request->ip(), (string) config('app.key'));
+            $key = "title-view:guest:{$ipHash}:{$title->id}";
+            $ttl = now()->addHours(6);
+        }
+
+        $counted = Cache::add($key, 1, $ttl);
+        if ($counted) {
+            DB::table('manga_titles')->where('id', $title->id)->increment('view_count');
+        }
+
+        $viewCount = (int) DB::table('manga_titles')->where('id', $title->id)->value('view_count');
+
+        return response()->json(['view_count' => $viewCount, 'counted' => $counted]);
+    }
+
     public function show(string $slug)
     {
         $title = MangaTitle::query()->where('slug', $slug)->where('is_published', true)
             ->with('genres:id,name,slug')
             ->with(['chapters' => fn ($query) => $query->where('is_published', true)->withCount('pages')->orderByDesc('number')])
             ->firstOrFail();
-        // AUDIT: BE-03 — каждый GET увеличивает счётчик без дедупликации посетителя; запрос чтения создаёт запись в БД.
-        $title->increment('view_count');
         return response()->json(['data' => [
             'id' => $title->id, 'slug' => $title->slug, 'name' => $title->name,
             'description' => $title->description,
@@ -98,10 +129,10 @@ class MangaTitleController extends Controller
             'status' => $title->status, 'genres' => $title->genres->pluck('name')->values(),
             'view_count' => $title->view_count,
             // AUDIT: BE-08 — DECIMAL может сериализоваться строкой с завершающими нулями (например, 12.000).
-            'latest_chapter' => $title->chapters->first()?->number,
+            'latest_chapter' => $title->chapters->first()?->display_number,
             'updated_at' => $title->updated_at?->toISOString(),
             'chapters' => $title->chapters->map(fn ($chapter) => [
-                'id' => $chapter->id, 'number' => $chapter->number, 'name' => $chapter->name,
+                'id' => $chapter->id, 'number' => $chapter->display_number, 'name' => $chapter->name,
                 'published_at' => $chapter->published_at?->toISOString(), 'pages_count' => $chapter->pages_count,
             ])->values(),
         ]]);

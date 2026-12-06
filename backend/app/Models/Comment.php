@@ -15,11 +15,11 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Comment extends Model
 {
     // AUDIT: BE-01 — is_visible хранится и читается, но существующий API не предоставляет способ его изменить.
-    protected $fillable = ['user_id', 'manga_title_id', 'parent_id', 'content', 'is_visible'];
+    protected $fillable = ['user_id', 'manga_title_id', 'parent_id', 'content', 'is_visible', 'edited_at'];
     /**
      * Преобразует is_visible в PHP boolean, чтобы проверки видимости были однозначными.
      */
-    protected function casts(): array { return ['is_visible' => 'boolean']; }
+    protected function casts(): array { return ['is_visible' => 'boolean', 'edited_at' => 'datetime']; }
     /**
      * Возвращает автора комментария.
      */

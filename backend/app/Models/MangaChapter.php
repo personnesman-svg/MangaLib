@@ -17,6 +17,22 @@ class MangaChapter extends Model
     // AUDIT: BE-08 — поле number хранится как DECIMAL(10,3); accessor для удаления завершающих нулей пока отсутствует.
     protected $fillable = ['manga_title_id', 'number', 'name', 'is_published', 'published_at'];
 
+    public function getDisplayNumberAttribute(): string
+    {
+        return self::formatNumber($this->number);
+    }
+
+    public static function formatNumber(string|int|float|null $value): string
+    {
+        if ($value === null || $value === '') {
+            return '0';
+        }
+
+        $formatted = rtrim(rtrim((string) $value, '0'), '.');
+
+        return $formatted === '' ? '0' : $formatted;
+    }
+
     /**
      * Преобразует флаг публикации в boolean, а published_at — в объект даты/времени.
      */

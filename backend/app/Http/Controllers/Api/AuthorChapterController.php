@@ -1,42 +1,39 @@
 <?php
-/**
- * Назначение: API кабинета автора: показывает главы его тайтла, создаёт главы, добавляет страницы и удаляет неопубликованные главы.
- * Связи: файл вызывается Laravel или связанными маршрутами/моделями; конкретные точки входа описаны ниже.
- * Примечание: комментарии поясняют текущую реализацию и не меняют её поведение.
- */
 
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\MangaChapter;
 use App\Models\MangaTitle;
+use App\Services\ChapterPageManager;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
+use Throwable;
 
-/** Контроллер операций автора над главами его собственных тайтлов. */
 class AuthorChapterController extends Controller
 {
-    /**
-     * Сначала проверяет владение тайтлом, затем отдаёт список его глав и количество страниц.
-     */
+    public function __construct(private readonly ChapterPageManager $pageManager)
+    {
+    }
+
     public function index(Request $request, MangaTitle $title)
     {
         $this->authorizeTitle($request, $title);
+
         $chapters = $title->chapters()->withCount('pages')->orderByDesc('number')->get()->map(fn (MangaChapter $chapter) => [
             'id' => $chapter->id,
-            'number' => $chapter->number,
+            'number' => $chapter->display_number,
             'name' => $chapter->name,
             'is_published' => $chapter->is_published,
             'published_at' => $chapter->published_at?->toISOString(),
             'pages_count' => $chapter->pages_count,
         ]);
+
         return response()->json(['data' => $chapters]);
     }
 
-    /**
-     * Проверяет владение тайтлом, валидирует главу и изображения и создаёт черновик с файлами в транзакции.
-     */
     public function store(Request $request, MangaTitle $title)
     {
         $this->authorizeTitle($request, $title);
@@ -46,77 +43,165 @@ class AuthorChapterController extends Controller
             'pages' => ['sometimes', 'array', 'max:30'],
             'pages.*' => ['required', 'image', 'mimes:jpg,jpeg,png,webp,avif', 'max:15360'],
         ]);
-        // AUDIT: BE-05 — проверка номера главы отделена от INSERT и не закрывает параллельную гонку.
-        abort_if(MangaChapter::where('manga_title_id', $title->id)->where('number', $data['number'])->exists(), 422, 'Глава с таким номером уже существует.');
-        $files = $data['pages'] ?? [];
+        $files = array_values($data['pages'] ?? []);
+        $storedPaths = [];
 
-        // AUDIT: BE-06 — загруженные файлы и записи БД создаются в одной DB-транзакции, но файловые операции не откатываются вместе с БД.
-        $chapter = DB::transaction(function () use ($title, $data, $files) {
-            $chapter = $title->chapters()->create([
-                'number' => $data['number'], 'name' => $data['name'] ?? null,
-                'is_published' => false, 'published_at' => null,
-            ]);
-            foreach (array_values($files) as $index => $file) {
-                $path = $file->store("chapters/{$chapter->id}", 'public');
-                $chapter->pages()->create(['page_number' => $index + 1, 'image_path' => $path]);
-            }
-            return $chapter;
-        });
+        try {
+            $chapter = DB::transaction(function () use ($title, $data, $files, &$storedPaths) {
+                $lockedTitle = MangaTitle::query()->lockForUpdate()->findOrFail($title->id);
+                abort_if(
+                    MangaChapter::where('manga_title_id', $lockedTitle->id)->where('number', $data['number'])->exists(),
+                    422,
+                    'Глава с таким номером уже существует.'
+                );
+
+                $chapter = $lockedTitle->chapters()->create([
+                    'number' => $data['number'],
+                    'name' => $data['name'] ?? null,
+                    'is_published' => false,
+                    'published_at' => null,
+                ]);
+
+                foreach ($files as $index => $file) {
+                    $path = $file->store("chapters/{$chapter->id}", 'public');
+                    if (!$path) {
+                        throw new \RuntimeException('Не удалось сохранить страницу главы.');
+                    }
+                    $storedPaths[] = $path;
+                    $chapter->pages()->create(['page_number' => $index + 1, 'image_path' => $path]);
+                }
+
+                return $chapter;
+            });
+        } catch (Throwable $exception) {
+            Storage::disk('public')->delete($storedPaths);
+            throw $exception;
+        }
 
         return response()->json(['data' => $chapter->loadCount('pages')], 201);
     }
 
-    /**
-     * Проверяет владельца главы, добавляет страницы с возрастающими номерами и снимает опубликованную главу с публикации.
-     */
-    // AUDIT: BE-12 — автор может добавлять страницы пачкой, но отдельные страницы нельзя заменить, удалить или переместить.
     public function uploadPages(Request $request, MangaChapter $chapter)
     {
         $this->authorizeChapter($request, $chapter);
         $data = $request->validate([
             'pages' => ['required', 'array', 'min:1', 'max:30'],
-            // AUDIT: BE-10 — проверяется тип и размер файла, но нет ограничения пиксельных размеров и удаления EXIF/GPS.
             'pages.*' => ['required', 'image', 'mimes:jpg,jpeg,png,webp,avif', 'max:15360'],
         ]);
 
-        // AUDIT: BE-05 — max(page_number) читается до транзакционной записи и без блокировки строки главы.
-        $next = ((int) $chapter->pages()->max('page_number')) + 1;
-        DB::transaction(function () use ($data, $chapter, &$next) {
-            foreach ($data['pages'] as $file) {
-                $path = $file->store("chapters/{$chapter->id}", 'public');
-                $chapter->pages()->create(['page_number' => $next++, 'image_path' => $path]);
-            }
-            // AUDIT: BE-04 — добавление страниц снимает опубликованную главу с публикации до повторной проверки администратором.
-            if ($chapter->is_published) $chapter->update(['is_published' => false, 'published_at' => null]);
-        });
+        $storedPaths = [];
+        try {
+            DB::transaction(function () use ($data, $chapter, &$storedPaths) {
+                $lockedChapter = MangaChapter::query()->lockForUpdate()->findOrFail($chapter->id);
+                $next = ((int) $lockedChapter->pages()->max('page_number')) + 1;
+
+                foreach (array_values($data['pages']) as $index => $file) {
+                    $path = $file->store("chapters/{$lockedChapter->id}", 'public');
+                    if (!$path) {
+                        throw new \RuntimeException('Не удалось сохранить страницу главы.');
+                    }
+                    $storedPaths[] = $path;
+                    $lockedChapter->pages()->create([
+                        'page_number' => $next + $index,
+                        'image_path' => $path,
+                    ]);
+                }
+
+                if ($lockedChapter->is_published) {
+                    $lockedChapter->update(['is_published' => false, 'published_at' => null]);
+                }
+                $lockedChapter->title()->first()?->touch();
+            });
+        } catch (Throwable $exception) {
+            Storage::disk('public')->delete($storedPaths);
+            throw $exception;
+        }
 
         return response()->json(['data' => $chapter->fresh()->loadCount('pages')]);
     }
 
-    /**
-     * Разрешает автору удалять только собственную неопубликованную главу и её каталог изображений.
-     */
+    public function pages(Request $request, MangaChapter $chapter)
+    {
+        $this->authorizeChapter($request, $chapter);
+
+        return response()->json(['data' => $this->pageManager->list($chapter)]);
+    }
+
+    public function reorderPages(Request $request, MangaChapter $chapter)
+    {
+        $this->authorizeChapter($request, $chapter);
+        $data = $request->validate([
+            'order' => ['required', 'array', 'min:1', 'max:1000'],
+            'order.*.id' => ['required', 'integer', 'distinct'],
+            'order.*.page_number' => ['sometimes', 'integer', 'min:1'],
+        ]);
+
+        $pages = $this->pageManager->reorder($chapter, $data['order'], true);
+        Log::info('Author reordered own chapter pages; chapter was unpublished when necessary.', [
+            'author_user_id' => $request->user()->id,
+            'chapter_id' => $chapter->id,
+            'page_ids' => $pages->pluck('id')->all(),
+        ]);
+
+        return response()->json(['data' => $this->pageManager->list($chapter)]);
+    }
+
+    public function destroyPage(Request $request, MangaChapter $chapter, int $page)
+    {
+        $this->authorizeChapter($request, $chapter);
+        $this->pageManager->delete($chapter, $page, true);
+        Log::info('Author deleted a page from own chapter.', [
+            'author_user_id' => $request->user()->id,
+            'chapter_id' => $chapter->id,
+            'page_id' => $page,
+        ]);
+
+        return response()->noContent();
+    }
+
+    public function replacePage(Request $request, MangaChapter $chapter, int $page)
+    {
+        $this->authorizeChapter($request, $chapter);
+        $data = $request->validate([
+            'image' => ['required', 'image', 'mimes:jpg,jpeg,png,webp,avif', 'max:15360'],
+        ]);
+
+        $updated = $this->pageManager->replace($chapter, $page, $data['image'], true);
+        Log::info('Author replaced a page in own chapter.', [
+            'author_user_id' => $request->user()->id,
+            'chapter_id' => $chapter->id,
+            'page_id' => $page,
+        ]);
+
+        return response()->json(['data' => $this->pageManager->present($updated)]);
+    }
+
     public function destroy(Request $request, MangaChapter $chapter)
     {
         $this->authorizeChapter($request, $chapter);
         abort_if($chapter->is_published, 403, 'Опубликованную главу может удалить только администратор.');
-        // AUDIT: BE-06 — файлы удаляются до удаления строки главы в базе данных.
+
+        $paths = $chapter->pages()->pluck('image_path')->all();
+        DB::transaction(function () use ($chapter) {
+            $lockedChapter = MangaChapter::query()->lockForUpdate()->findOrFail($chapter->id);
+            abort_if($lockedChapter->is_published, 403, 'Опубликованную главу может удалить только администратор.');
+            $lockedChapter->delete();
+            $lockedChapter->title()->first()?->touch();
+        });
+
+        foreach ($paths as $path) {
+            Storage::disk('public')->delete($path);
+        }
         Storage::disk('public')->deleteDirectory("chapters/{$chapter->id}");
-        $chapter->delete();
+
         return response()->noContent();
     }
 
-    /**
-     * Скрывает чужой тайтл ответом 404, сравнивая owner_user_id с id текущего пользователя.
-     */
     private function authorizeTitle(Request $request, MangaTitle $title): void
     {
         abort_unless((int) $title->owner_user_id === (int) $request->user()->id, 404, 'Тайтл не найден.');
     }
 
-    /**
-     * Находит владельца через связь главы с тайтлом и скрывает чужую главу ответом 404.
-     */
     private function authorizeChapter(Request $request, MangaChapter $chapter): void
     {
         abort_unless((int) $chapter->title()->value('owner_user_id') === (int) $request->user()->id, 404, 'Глава не найдена.');

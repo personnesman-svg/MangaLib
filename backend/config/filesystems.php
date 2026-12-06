@@ -1,6 +1,6 @@
 <?php
 /**
- * MangaLib: Диски файлов; public хранит изображения глав и обложки.
+ * MangaLib: загрузчики явно пишут на public disk в storage/app/public (Docker volume manga_uploads). Доступ к обложкам и страницам контролируется API endpoints и Nginx; не включайте прямую публичную раздачу защищённых prefix.
  * Настройки основаны на официальной конфигурации Laravel 12 / Sanctum 4.
  */
 

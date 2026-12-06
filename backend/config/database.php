@@ -1,6 +1,6 @@
 <?php
 /**
- * MangaLib: Подключения к SQLite и MySQL, а также настройки миграций и Redis.
+ * MangaLib: DB_CONNECTION по умолчанию в Laravel — sqlite для локального bootstrap, Compose явно задаёт mysql. Redis default/cache databases разделены через REDIS_DB и REDIS_CACHE_DB.
  * Настройки основаны на официальной конфигурации Laravel 12 / Sanctum 4.
  */
 

@@ -1,6 +1,6 @@
 <?php
 /**
- * MangaLib: Каналы логирования; stderr направляет ошибки в docker compose logs.
+ * MangaLib: production по умолчанию направляет Laravel logs в stderr/stack, чтобы их собирал Docker logging driver; audit-события модерации комментариев тоже пишутся через Log facade.
  * Настройки основаны на официальной конфигурации Laravel 12 / Sanctum 4.
  */
 

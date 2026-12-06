@@ -1,6 +1,6 @@
 <?php
 /**
- * MangaLib: Настройки приложения: имя, URL, окружение, ключ шифрования и локаль.
+ * MangaLib: APP_NAME/APP_URL используются в ссылках и письмах; APP_ENV/APP_DEBUG управляют runtime; APP_KEY обязателен для cookies/шифрования. В Docker APP_ENV задаёт Compose, секретный ключ поступает из .env.
  * Настройки основаны на официальной конфигурации Laravel 12 / Sanctum 4.
  */
 

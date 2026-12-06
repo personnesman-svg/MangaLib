@@ -1,6 +1,6 @@
 <?php
 /**
- * MangaLib: Настройки guards и загрузчика пользователей, включая App\\Models\\User.
+ * MangaLib: web guard хранит Sanctum SPA login в cookie-сессии; provider users загружает App\\Models\\User. Password broker сконфигурирован, но отдельные password-reset endpoints и UI пока не реализованы.
  * Настройки основаны на официальной конфигурации Laravel 12 / Sanctum 4.
  */
 

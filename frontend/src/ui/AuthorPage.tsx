@@ -221,7 +221,7 @@ function AuthorWorkspace() {
 
   // Массивы отправляются как genres[]/alternative_names[] для Laravel; отдельный флаг нужен, чтобы явно очистить пустой список альтернативных имён.
   // Файл обложки добавляется отдельной multipart-частью; upload timeout и progress отличаются от обычного JSON API.
-  // FIXED: FE-01 — загрузка и замена обложки используют отдельный 15-минутный timeout и показывают прогресс.
+  // Большие изображения отправляются с увеличенным timeout и progress callback; не возвращайте для multipart стандартный 30-секундный API timeout.
   const saveTitle = useMutation({
     mutationFn: async (values: Record<string, unknown>) => {
       const body = new FormData();

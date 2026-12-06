@@ -1,8 +1,8 @@
 # Backend image: Composer resolves exact package versions from composer.lock in a PHP 8.4 build stage.
 # The runtime stage receives the complete Laravel application and its vendor directory.
-# FIXED: ARCH-01 — Docker больше не генерирует случайный Laravel skeleton при каждой сборке; зависимости устанавливаются из composer.lock.
-# FIXED: INF-02 — docker compose build --no-cache успешно прошёл в GitHub Actions для этого Dockerfile и PHP 8.4.
-# FIXED: INF-01 — PHP limits match 30 × 15 MB chapter batches; Nginx applies the same cap only to upload endpoints.
+# Laravel application source и composer.lock включены в build context; Composer устанавливает зафиксированные зависимости, а не генерирует новый проект при каждой сборке.
+# Build stage и runtime используют PHP 8.4 и одинаковый набор расширений, чтобы Composer и PHP-FPM имели совместимое окружение.
+# PHP post_max_size рассчитан на 30 изображений по 15 MB с multipart overhead; Nginx применяет сопоставимые лимиты только к upload endpoints.
 FROM php:8.4-cli-alpine AS vendor
 
 # Composer PHAR is copied from the official Composer image; PHP itself remains the project's exact 8.4 runtime.

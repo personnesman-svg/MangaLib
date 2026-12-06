@@ -1,7 +1,7 @@
 # Основной стек приложения: PHP-FPM backend, MySQL, Nginx и общие Docker volumes для базы/загрузок.
 # Production overlay добавляет Caddy; локальный override публикует Nginx на localhost:8080.
-# FIXED: INF-04 — production по умолчанию использует Secure cookie; локальный .env.example явно задаёт false для HTTP.
-# FIXED: INF-07 — backend/Nginx healthchecks and bounded json-file logs are configured below.
+# По умолчанию cookie Secure включён; локальный .env.example явно выключает его только для HTTP localhost.
+# Backend и Nginx имеют healthchecks; у сервисов задана ротация json-file логов, чтобы контейнерные логи не росли бесконечно.
 x-backend-environment: &backend-environment
       APP_NAME: MangaPlatform
       APP_ENV: ${APP_ENV:-production}

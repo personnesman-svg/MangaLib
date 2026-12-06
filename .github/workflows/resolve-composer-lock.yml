@@ -14,18 +14,20 @@ permissions:
   contents: write
 
 jobs:
-  resolve-locks:
+  resolve-locks-and-verify:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout source
+      - name: Checkout latest branch revision
         uses: actions/checkout@v4
         with:
+          ref: debug-and-fix
           fetch-depth: 0
 
-      - name: Set up PHP and Composer
+      - name: Set up PHP 8.4 and Composer
         uses: shivammathur/setup-php@v2
         with:
           php-version: "8.4"
+          extensions: mbstring, intl, pdo_mysql, pdo_sqlite, zip, bcmath, exif
           coverage: none
           tools: composer:v2
 
@@ -33,7 +35,7 @@ jobs:
         working-directory: backend
         run: composer update --no-install --no-scripts --no-interaction --prefer-dist --no-progress
 
-      - name: Validate Composer manifest and lock file
+      - name: Validate Composer manifest and generated lock file
         working-directory: backend
         run: composer validate --strict
 
@@ -48,5 +50,48 @@ jobs:
           git add backend/composer.lock frontend/package-lock.json
           if ! git diff --cached --quiet; then
             git commit -m "build(ARCH-01): generate Composer and audited npm lock files"
-            git push origin "HEAD:$GITHUB_REF_NAME"
+            git push origin "HEAD:debug-and-fix"
           fi
+
+      - name: Install Composer dependencies from lock
+        working-directory: backend
+        run: composer install --prefer-dist --no-interaction --no-progress
+
+      - name: Audit PHP dependencies
+        working-directory: backend
+        run: composer audit
+
+      - name: Run Laravel smoke tests
+        working-directory: backend
+        run: php artisan test
+
+      - name: Set up Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install exact npm dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Check TypeScript projects
+        working-directory: frontend
+        run: npx tsc -b
+
+      - name: Build React frontend
+        working-directory: frontend
+        run: npm run build
+
+      - name: Audit production npm dependencies
+        working-directory: frontend
+        run: npm audit --omit=dev
+
+      - name: Validate Compose interpolation
+        run: |
+          cp .env.example .env
+          docker compose config -q
+
+      - name: Build Docker images
+        run: docker compose build --no-cache

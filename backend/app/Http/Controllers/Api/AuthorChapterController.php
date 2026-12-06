@@ -1,4 +1,10 @@
 <?php
+/**
+ * API глав и страниц в кабинете автора. Каждый метод проверяет владельца тайтла
+ * через authorizeTitle/authorizeChapter даже при наличии role middleware.
+ * Авторские изменения опубликованной главы снимают её с публикации; общие алгоритмы
+ * нумерации и файлового жизненного цикла находятся в ChapterPageManager.
+ */
 
 namespace App\Http\Controllers\Api;
 
@@ -13,6 +19,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Throwable;
 
+/** Контроллер ограниченных авторских операций над собственным контентом. */
 class AuthorChapterController extends Controller
 {
     public function __construct(
@@ -22,6 +29,7 @@ class AuthorChapterController extends Controller
     {
     }
 
+    /** Список глав доступен только владельцу указанного тайтла. */
     public function index(Request $request, MangaTitle $title)
     {
         $this->authorizeTitle($request, $title);
@@ -38,6 +46,7 @@ class AuthorChapterController extends Controller
         return response()->json(['data' => $chapters]);
     }
 
+    /** Создаёт неопубликованную главу; сервер сохраняет порядок multipart-массива страниц. */
     public function store(Request $request, MangaTitle $title)
     {
         $this->authorizeTitle($request, $title);
@@ -85,6 +94,7 @@ class AuthorChapterController extends Controller
         return response()->json(['data' => $chapter->loadCount('pages')], 201);
     }
 
+    /** Добавляет страницы после текущего последнего номера; изменение опубликованной главы снимает её с публикации. */
     public function uploadPages(Request $request, MangaChapter $chapter)
     {
         $this->authorizeChapter($request, $chapter);
@@ -124,6 +134,7 @@ class AuthorChapterController extends Controller
         return response()->json(['data' => $chapter->fresh()->loadCount('pages')]);
     }
 
+    /** Список страниц с author-only URL; проверка владельца выполняется до выдачи данных. */
     public function pages(Request $request, MangaChapter $chapter)
     {
         $this->authorizeChapter($request, $chapter);
@@ -131,6 +142,7 @@ class AuthorChapterController extends Controller
         return response()->json(['data' => $this->pageManager->list($chapter, 'author')]);
     }
 
+    /** Переставляет полный набор страниц собственной главы; сервис снимает опубликованную главу с публикации. */
     public function reorderPages(Request $request, MangaChapter $chapter)
     {
         $this->authorizeChapter($request, $chapter);
@@ -150,6 +162,7 @@ class AuthorChapterController extends Controller
         return response()->json(['data' => $this->pageManager->list($chapter)]);
     }
 
+    /** Удаляет собственную страницу, уплотняет номера и при необходимости снимает главу с публикации. */
     public function destroyPage(Request $request, MangaChapter $chapter, int $page)
     {
         $this->authorizeChapter($request, $chapter);
@@ -163,6 +176,7 @@ class AuthorChapterController extends Controller
         return response()->noContent();
     }
 
+    /** Заменяет файл страницы, сохраняя page_number и повторно отправляя главу на проверку. */
     public function replacePage(Request $request, MangaChapter $chapter, int $page)
     {
         $this->authorizeChapter($request, $chapter);
@@ -180,6 +194,7 @@ class AuthorChapterController extends Controller
         return response()->json(['data' => $this->pageManager->present($updated, 'author')]);
     }
 
+    /** Автор может удалить только неопубликованную главу; статус перепроверяется под блокировкой. */
     public function destroy(Request $request, MangaChapter $chapter)
     {
         $this->authorizeChapter($request, $chapter);
@@ -201,11 +216,13 @@ class AuthorChapterController extends Controller
         return response()->noContent();
     }
 
+    /** Возвращает 404 для чужого тайтла, не раскрывая автору сам факт его существования. */
     private function authorizeTitle(Request $request, MangaTitle $title): void
     {
         abort_unless((int) $title->owner_user_id === (int) $request->user()->id, 404, 'Тайтл не найден.');
     }
 
+    /** Проверяет владельца через родительский тайтл; route binding сам по себе ownership не гарантирует. */
     private function authorizeChapter(Request $request, MangaChapter $chapter): void
     {
         abort_unless((int) $chapter->title()->value('owner_user_id') === (int) $request->user()->id, 404, 'Глава не найдена.');

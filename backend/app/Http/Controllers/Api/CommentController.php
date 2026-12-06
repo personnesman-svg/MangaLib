@@ -1,4 +1,9 @@
 <?php
+/**
+ * Пользовательские комментарии и ответы. Публичная выдача ограничена опубликованным
+ * тайтлом и is_visible=true; создание ответа допускается только для видимого top-level
+ * комментария того же тайтла. Update/delete всегда требуют совпадения user_id.
+ */
 
 namespace App\Http\Controllers\Api;
 
@@ -7,8 +12,10 @@ use App\Models\Comment;
 use App\Models\MangaTitle;
 use Illuminate\Http\Request;
 
+/** API чтения и управления собственными комментариями пользователя. */
 class CommentController extends Controller
 {
+    /** Возвращает только видимые top-level сообщения и видимые ответы с пагинацией. */
     public function index(MangaTitle $title)
     {
         abort_unless($title->is_published, 404);
@@ -24,6 +31,7 @@ class CommentController extends Controller
             ->paginate(30)]);
     }
 
+    /** Создаёт комментарий или ответ; parent_id проверяется на том же тайтле и на верхнем уровне. */
     public function store(Request $request, MangaTitle $title)
     {
         abort_unless($title->is_published, 404);
@@ -51,6 +59,7 @@ class CommentController extends Controller
         return response()->json(['data' => $comment->load('user:id,name')], 201);
     }
 
+    /** Меняет текст только владельцу записи; edited_at меняется только при фактической смене текста. */
     public function update(Request $request, Comment $comment)
     {
         $this->authorizeOwner($request, $comment);
@@ -67,6 +76,7 @@ class CommentController extends Controller
         return response()->json(['data' => $comment->fresh()->load('user:id,name')]);
     }
 
+    /** Физически удаляет свой комментарий/ответ; для parent FK cascade удаляет также все ответы. */
     public function destroy(Request $request, Comment $comment)
     {
         $this->authorizeOwner($request, $comment);
@@ -75,6 +85,7 @@ class CommentController extends Controller
         return response()->noContent();
     }
 
+    /** Администраторский bypass здесь намеренно отсутствует: модерация вынесена в AdminCommentController. */
     private function authorizeOwner(Request $request, Comment $comment): void
     {
         abort_unless((int) $comment->user_id === (int) $request->user()->id, 403, 'Вы можете изменять только собственные комментарии и ответы.');

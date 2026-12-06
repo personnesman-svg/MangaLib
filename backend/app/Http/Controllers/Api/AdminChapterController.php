@@ -1,4 +1,10 @@
 <?php
+/**
+ * Административное управление главами и страницами: очередь модерации, CRUD глав,
+ * публикация, пакетная загрузка, reorder, замена и удаление изображений.
+ * Роль admin обеспечивается маршрутом; файловые операции делегируются ImageStorage
+ * и ChapterPageManager, а транзакции защищают номера и связи в MySQL.
+ */
 
 namespace App\Http\Controllers\Api;
 
@@ -13,6 +19,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Throwable;
 
+/** API админки для глав; администратор может менять опубликованный контент. */
 class AdminChapterController extends Controller
 {
     public function __construct(
@@ -75,6 +82,7 @@ class AdminChapterController extends Controller
         return response()->json($chapters);
     }
 
+    /** Возвращает главы тайтла и количество страниц для административного списка. */
     public function index(MangaTitle $title)
     {
         $chapters = $title->chapters()->withCount('pages')->orderByDesc('number')->get()->map(fn (MangaChapter $chapter) => [
@@ -89,6 +97,7 @@ class AdminChapterController extends Controller
         return response()->json(['data' => $chapters]);
     }
 
+    /** Создаёт главу и сохраняет выбранную партию страниц; публикация возможна только при наличии страницы. */
     public function store(Request $request, MangaTitle $title)
     {
         $data = $request->validate([
@@ -143,6 +152,7 @@ class AdminChapterController extends Controller
         return response()->json(['data' => $chapter->loadCount('pages')], 201);
     }
 
+    /** Обновляет номер/название/публикацию; блокировка главы и проверка уникальности защищают конкурентные изменения. */
     public function update(Request $request, MangaChapter $chapter)
     {
         $data = $request->validate([
@@ -182,6 +192,7 @@ class AdminChapterController extends Controller
         return response()->json(['data' => $chapter->fresh()->loadCount('pages')]);
     }
 
+    /** Добавляет страницы в конец текущего порядка; row lock сериализует вычисление следующего page_number. */
     public function uploadPages(Request $request, MangaChapter $chapter)
     {
         $data = $request->validate([
@@ -220,11 +231,13 @@ class AdminChapterController extends Controller
         return response()->json(['data' => $chapter->fresh()->loadCount('pages')]);
     }
 
+    /** Возвращает страницы с административными URL изображений. */
     public function pages(MangaChapter $chapter)
     {
         return response()->json(['data' => $this->pageManager->list($chapter, 'admin')]);
     }
 
+    /** Принимает порядок страниц; сервис отвергает неполные/чужие ID и нормализует номера в транзакции. */
     public function reorderPages(Request $request, MangaChapter $chapter)
     {
         $data = $request->validate([
@@ -243,6 +256,7 @@ class AdminChapterController extends Controller
         return response()->json(['data' => $this->pageManager->list($chapter)]);
     }
 
+    /** Удаляет одну страницу, перенумеровывает остаток; детали файлового cleanup выполняет сервис. */
     public function destroyPage(Request $request, MangaChapter $chapter, int $page)
     {
         $this->pageManager->delete($chapter, $page, false);
@@ -255,6 +269,7 @@ class AdminChapterController extends Controller
         return response()->noContent();
     }
 
+    /** Заменяет файл страницы без изменения её позиции; администратор не снимает главу с публикации автоматически. */
     public function replacePage(Request $request, MangaChapter $chapter, int $page)
     {
         $data = $request->validate([
@@ -271,6 +286,7 @@ class AdminChapterController extends Controller
         return response()->json(['data' => $this->pageManager->present($updated, 'admin')]);
     }
 
+    /** Удаляет главу в БД, затем освобождает её каталог файлов после commit. */
     public function destroy(MangaChapter $chapter)
     {
         $paths = $chapter->pages()->pluck('image_path')->all();

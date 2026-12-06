@@ -12,6 +12,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import axios from 'axios';
 import { ChapterManager } from './ChapterManager';
 import { AuthorApplicationsPanel } from './AuthorApplicationsPanel';
+import { AdminCommentsPanel } from './AdminCommentsPanel';
 import { api, type MangaTitle } from '../api/client';
 
 const statusOptions = [
@@ -99,6 +100,7 @@ export function AdminPage() {
 
   return <div className="page-stack">
     <AuthorApplicationsPanel />
+    <AdminCommentsPanel />
     <div className="section-heading"><div><Typography.Title>Управление каталогом</Typography.Title><Typography.Text type="secondary">Создавай тайтлы и загружай главы. Никаких автоматических демо-записей.</Typography.Text></div><Button type="primary" icon={<PlusOutlined />} onClick={() => { setEditing(null); setCover(null); form.resetFields(); form.setFieldsValue({ status: 'ongoing', content_type: 'manga', age_rating: '16+', is_colored: false, is_published: false, alternative_names: [], genres: [] }); setErrorText(''); setTitleModal(true); }}>Добавить тайтл</Button></div>
     {isError && <Alert type="error" showIcon message="Не удалось загрузить админку" description={apiError(error)} />}
     <Table rowKey="id" loading={isLoading} columns={columns} dataSource={data?.data ?? []} scroll={{ x: 850 }} pagination={{ pageSize: 20 }} locale={{ emptyText: 'Тайтлов пока нет. Добавь первый.' }} />

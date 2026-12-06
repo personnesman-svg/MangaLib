@@ -84,8 +84,13 @@ jobs:
       - name: Prepare local-only Compose variables
         run: cp .env.example .env
 
-      - name: Validate Docker Compose configuration
+      - name: Validate local Docker Compose configuration
         run: docker compose config -q
+
+      - name: Validate production Docker Compose configuration
+        run: |
+          cp .env.prod.example .env
+          docker compose -f docker-compose.yml -f docker-compose.prod.yml config -q
 
       - name: Build all images without cache
         run: docker compose build --no-cache

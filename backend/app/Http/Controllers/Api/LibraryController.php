@@ -20,7 +20,7 @@ class LibraryController extends Controller
     public function index(Request $request)
     {
         $user = $request->user();
-        // FIXED: BE-07 — закладки и история содержат только опубликованные тайтлы/главы.
+        // Скрываем из библиотеки и истории любой контент, который сейчас снят с публикации; история не должна обходить публичные правила каталога.
         $bookmarks = $user->bookmarks()->where('is_published', true)->with('genres:id,name,slug')->withMax(['chapters as latest_chapter_number' => fn ($query) => $query->where('is_published', true)], 'number')->orderByDesc('manga_titles.updated_at')->get();
         $history = $user->readingProgress()->whereHas('title', fn ($query) => $query->where('is_published', true))->whereHas('chapter', fn ($query) => $query->where('is_published', true))->with(['title:id,slug,name,cover_path,status', 'chapter:id,number,name'])->orderByDesc('last_read_at')->limit(100)->get()->map(fn ($progress) => [
             'title' => [

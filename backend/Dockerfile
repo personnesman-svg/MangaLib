@@ -1,7 +1,7 @@
 # Backend image: Composer resolves exact package versions from composer.lock in a PHP 8.4 build stage.
 # The runtime stage receives the complete Laravel application and its vendor directory.
 # FIXED: ARCH-01 — Docker больше не генерирует случайный Laravel skeleton при каждой сборке; зависимости устанавливаются из composer.lock.
-# AUDIT: INF-02 — extension installation checks loaded modules before compiling, but the complete image build still needs CI verification.
+# FIXED: INF-02 — docker compose build --no-cache успешно прошёл в GitHub Actions для этого Dockerfile и PHP 8.4.
 # AUDIT: INF-01 — current upload limits are intentionally preserved here; they will be restricted in the INF-01 phase.
 FROM php:8.4-cli-alpine AS vendor
 

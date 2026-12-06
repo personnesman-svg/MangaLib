@@ -10,6 +10,7 @@ permissions:
   contents: read
 
 jobs:
+  # Backend integration checks run against a real MySQL 8.4 service; app cache/session defaults are prepared by the test environment.
   backend:
     name: Backend checks
     runs-on: ubuntu-latest
@@ -80,6 +81,7 @@ jobs:
           php artisan migrate:fresh --seed --force
           php artisan migrate:status
 
+  # Frontend checks fail on either TypeScript contract errors or a non-reproducible production bundle.
   frontend:
     name: Frontend checks
     runs-on: ubuntu-latest
@@ -110,6 +112,7 @@ jobs:
         working-directory: frontend
         run: npm audit --omit=dev
 
+  # This job depends on both code checks and validates the real local Compose boot path through Nginx.
   docker:
     name: Docker configuration and image build
     runs-on: ubuntu-latest

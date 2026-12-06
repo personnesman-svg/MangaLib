@@ -28,6 +28,7 @@ x-backend-environment: &backend-environment
       SESSION_SECURE_COOKIE: ${SESSION_SECURE_COOKIE:-true}
       SESSION_SAME_SITE: lax
 services:
+  # Laravel PHP-FPM serves API requests; code and vendor are baked into the image, uploads live on a persistent shared volume.
   backend:
     build:
       context: ./backend
@@ -53,6 +54,7 @@ services:
         max-file: "5"
     restart: unless-stopped
 
+  # Relational source of truth. The named volume preserves user/content data across container recreation.
   db:
     image: mysql:8.4
     environment:
@@ -76,6 +78,7 @@ services:
         max-file: "5"
     restart: unless-stopped
 
+  # Shared cache/session/queue store. noeviction preserves view-dedup TTL semantics instead of silently evicting keys.
   redis:
     image: redis:7-alpine
     command: ["redis-server", "--appendonly", "yes", "--maxmemory", "512mb", "--maxmemory-policy", "noeviction"]
@@ -94,6 +97,7 @@ services:
         max-file: "5"
     restart: unless-stopped
 
+  # Separate long-running queue worker; it uses the same Laravel image, environment and uploads volume as the web process.
   worker:
     build:
       context: ./backend
@@ -114,6 +118,7 @@ services:
         max-file: "5"
     restart: unless-stopped
 
+  # Runs Laravel's scheduler loop; scheduled cleanup does not require a host cron entry.
   scheduler:
     build:
       context: ./backend
@@ -134,6 +139,7 @@ services:
         max-file: "5"
     restart: unless-stopped
 
+  # Browser-facing web tier: serves the SPA and forwards API traffic to PHP-FPM; in production Caddy sits in front.
   nginx:
     build:
       context: .

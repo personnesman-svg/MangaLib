@@ -126,6 +126,35 @@ class TitleMetadataTest extends TestCase
         $this->assertSame($visibleTitle->id, $response->json('history.0.title.id'));
     }
 
+    public function test_bookmark_status_endpoint_returns_only_the_requested_title_state(): void
+    {
+        $user = User::factory()->create();
+        $otherUser = User::factory()->create();
+        $bookmarked = $this->makeTitle('bookmark-status-yes', true);
+        $notBookmarked = $this->makeTitle('bookmark-status-no', true);
+        $unpublished = $this->makeTitle('bookmark-status-hidden', false);
+
+        $user->bookmarks()->attach($bookmarked->id);
+        $otherUser->bookmarks()->attach($notBookmarked->id);
+
+        $this->actingAs($user)
+            ->getJson('/api/library/bookmarks/' . $bookmarked->id . '/status')
+            ->assertOk()
+            ->assertJsonPath('bookmarked', true);
+
+        $this->actingAs($user)
+            ->getJson('/api/library/bookmarks/' . $notBookmarked->id . '/status')
+            ->assertOk()
+            ->assertJsonPath('bookmarked', false);
+
+        $this->actingAs($user)
+            ->getJson('/api/library/bookmarks/' . $unpublished->id . '/status')
+            ->assertNotFound();
+
+        auth()->logout();
+        $this->getJson('/api/library/bookmarks/' . $bookmarked->id . '/status')->assertUnauthorized();
+    }
+
     private function makeTitle(string $slug, bool $published): MangaTitle
     {
         return MangaTitle::create([

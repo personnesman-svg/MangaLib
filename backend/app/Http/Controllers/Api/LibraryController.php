@@ -42,6 +42,18 @@ class LibraryController extends Controller
     }
 
     /**
+     * Проверяет одну закладку без загрузки истории чтения и остальных тайтлов библиотеки.
+     */
+    public function bookmarkStatus(Request $request, MangaTitle $title)
+    {
+        abort_unless($title->is_published, 404);
+
+        return response()->json([
+            'bookmarked' => $request->user()->bookmarks()->whereKey($title->id)->exists(),
+        ]);
+    }
+
+    /**
      * Добавляет опубликованный тайтл в закладки, не создавая дубль pivot-записи.
      */
     public function addBookmark(Request $request, MangaTitle $title)

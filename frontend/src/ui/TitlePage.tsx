@@ -34,13 +34,13 @@ export function TitlePage() {
     onSuccess: async () => { message.success('Возраст подтверждён для этой сессии.'); await client.invalidateQueries({ queryKey: ['title', slug] }); },
     onError: () => message.error('Не удалось подтвердить возраст. Повтори попытку.'),
   });
-  // Запрашивает личную библиотеку только для вошедшего пользователя, чтобы определить состояние кнопки закладки.
-  // AUDIT: FE-07 — для определения одной закладки загружается полный ответ /library (включая историю чтения).
-  const library = useQuery({
-    queryKey: ['library'], enabled: !!user,
-    queryFn: async () => (await api.get<{ bookmarks: { id: number }[]; history: unknown[] }>('/library')).data,
+  // Запрашивает состояние одной закладки; история чтения и весь список библиотеки не загружаются.
+  const bookmarkStatus = useQuery({
+    queryKey: ['bookmark-status', data?.id],
+    enabled: !!user && !!data?.id,
+    queryFn: async () => (await api.get<{ bookmarked: boolean }>(`/library/bookmarks/${data!.id}/status`)).data,
   });
-  const isBookmarked = !!data && !!library.data?.bookmarks.some((item) => item.id === data.id);
+  const isBookmarked = !!user && !!bookmarkStatus.data?.bookmarked;
   // Загружает выбранную страницу комментариев вместе с серверной пагинацией и вложенными ответами.
   const comments = useQuery({
     queryKey: ['comments', data?.id, commentsPage],
@@ -64,7 +64,7 @@ export function TitlePage() {
   }, [data?.id, slug, client]);
 
   // Переключает закладку через POST/DELETE и после успеха обновляет кэш библиотеки.
-  const bookmark = useMutation({ mutationFn: async () => { await csrf(); return isBookmarked ? api.delete(`/library/bookmarks/${data?.id}`) : api.post(`/library/bookmarks/${data?.id}`); }, onSuccess: async () => { message.success(isBookmarked ? 'Удалено из библиотеки.' : 'Добавлено в библиотеку.'); await client.invalidateQueries({ queryKey: ['library'] }); }, onError: (e) => message.error(axios.isAxiosError(e) ? e.response?.data?.message ?? 'Не удалось добавить закладку.' : 'Не удалось добавить закладку.') });
+  const bookmark = useMutation({ mutationFn: async () => { await csrf(); return isBookmarked ? api.delete(`/library/bookmarks/${data?.id}`) : api.post(`/library/bookmarks/${data?.id}`); }, onSuccess: async () => { message.success(isBookmarked ? 'Удалено из библиотеки.' : 'Добавлено в библиотеку.'); await Promise.all([client.invalidateQueries({ queryKey: ['library'] }), client.invalidateQueries({ queryKey: ['bookmark-status', data?.id] })]); }, onError: (e) => message.error(axios.isAxiosError(e) ? e.response?.data?.message ?? 'Не удалось добавить закладку.' : 'Не удалось добавить закладку.') });
   // Отправляет новый комментарий или ответ; перед POST получает актуальную CSRF-cookie.
   const postComment = useMutation({ mutationFn: async (values: { content: string; parent_id?: number }) => { await csrf(); return api.post(`/titles/${data?.id}/comments`, values); }, onSuccess: async () => { form.resetFields(); setReplyTo(null); setCommentError(''); setCommentsPage(1); await client.invalidateQueries({ queryKey: ['comments', data?.id] }); message.success('Комментарий добавлен.'); }, onError: (e) => setCommentError(axios.isAxiosError(e) ? Object.values((e.response?.data?.errors ?? {}) as Record<string, string[]>).flat().join(' ') || e.response?.data?.message || 'Не удалось отправить комментарий.' : 'Не удалось отправить комментарий.') });
   const updateComment = useMutation({

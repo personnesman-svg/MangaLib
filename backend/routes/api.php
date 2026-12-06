@@ -72,6 +72,7 @@ Route::middleware(['auth:sanctum', 'author'])->prefix('author')->group(function 
 // Личная библиотека и публикация комментариев требуют входа, но не роль автора/администратора.
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('/library', [LibraryController::class, 'index']);
+    Route::get('/library/bookmarks/{title}/status', [LibraryController::class, 'bookmarkStatus']);
     Route::post('/library/bookmarks/{title}', [LibraryController::class, 'addBookmark'])->middleware('throttle:30,1');
     Route::delete('/library/bookmarks/{title}', [LibraryController::class, 'removeBookmark'])->middleware('throttle:30,1');
     Route::post('/reader/progress', [ReaderController::class, 'progress'])->middleware('throttle:30,1');

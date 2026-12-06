@@ -15,6 +15,7 @@ import {
 } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import axios from 'axios';
+import type { AxiosProgressEvent } from 'axios';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../auth/AuthProvider';
 import { api, type MangaTitle } from '../api/client';
@@ -213,7 +214,7 @@ function AuthorWorkspace() {
   };
 
   // Поля формы кодируются в FormData; файл обложки добавляется отдельно от текстовых значений.
-  // AUDIT: FE-01 — загрузка обложек использует общий Axios timeout=30s, без прогресса загрузки и пакетной отправки.
+  // FIXED: FE-01 — загрузка и замена обложки используют отдельный 15-минутный timeout и показывают прогресс.
   const saveTitle = useMutation({
     mutationFn: async (values: Record<string, unknown>) => {
       const body = new FormData();
@@ -227,7 +228,7 @@ function AuthorWorkspace() {
       if (cover) body.append('cover', cover);
       const uploadConfig = {
         timeout: 15 * 60 * 1000,
-        onUploadProgress: (event: ProgressEvent) => {
+        onUploadProgress: (event: AxiosProgressEvent) => {
           if (event.total) setUploadPercent(Math.round((event.loaded / event.total) * 100));
         },
       };

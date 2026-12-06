@@ -14,7 +14,7 @@ import type { AxiosProgressEvent } from 'axios';
 import { ChapterManager } from './ChapterManager';
 import { AuthorApplicationsPanel } from './AuthorApplicationsPanel';
 import { AdminCommentsPanel } from './AdminCommentsPanel';
-import { api, type MangaTitle } from '../api/client';
+import { api, type MangaTitle, type Paginated } from '../api/client';
 
 const statusOptions = [
   { value: 'ongoing', label: 'Выходит' }, { value: 'completed', label: 'Завершена' },
@@ -33,8 +33,16 @@ function apiError(error: unknown) {
 /** Главная админ-страница. React Query загружает данные, useMutation выполняет CRUD/модерацию, FormData отправляет изображения. */
 export function AdminPage() {
   const client = useQueryClient();
-  // AUDIT: FE-02 — экран использует только data.data; сервер возвращает paginator, но UI не управляет его страницей.
-  const { data, isLoading, isError, error } = useQuery({ queryKey: ['admin-titles'], queryFn: async () => (await api.get<{ data: AdminTitle[]; meta: unknown }>('/admin/titles')).data });
+  const [adminPage, setAdminPage] = useState(1);
+  const [searchInput, setSearchInput] = useState('');
+  const [adminSearch, setAdminSearch] = useState('');
+  // FE-02: frontend consumes Laravel's paginator and asks the server for the selected page/search term.
+  const { data, isLoading, isError, error } = useQuery({
+    queryKey: ['admin-titles', adminPage, adminSearch],
+    queryFn: async () => (await api.get<Paginated<AdminTitle>>('/admin/titles', {
+      params: { page: adminPage, search: adminSearch || undefined },
+    })).data,
+  });
   const [titleModal, setTitleModal] = useState(false);
   const [chapterModal, setChapterModal] = useState<AdminTitle | null>(null);
   const [chapterManager, setChapterManager] = useState<AdminTitle | null>(null);
@@ -138,8 +146,33 @@ export function AdminPage() {
     <AuthorApplicationsPanel />
     <AdminCommentsPanel />
     <div className="section-heading"><div><Typography.Title>Управление каталогом</Typography.Title><Typography.Text type="secondary">Создавай тайтлы и загружай главы. Никаких автоматических демо-записей.</Typography.Text></div><Button type="primary" icon={<PlusOutlined />} onClick={() => { setEditing(null); setCover(null); form.resetFields(); form.setFieldsValue({ status: 'ongoing', content_type: 'manga', age_rating: '16+', is_colored: false, is_published: false, alternative_names: [], genres: [] }); setErrorText(''); setTitleModal(true); }}>Добавить тайтл</Button></div>
+    <div className="admin-table-toolbar">
+      <Input.Search
+        aria-label="Поиск тайтлов"
+        placeholder="Поиск по названию"
+        allowClear
+        enterButton="Найти"
+        value={searchInput}
+        onChange={(event) => setSearchInput(event.target.value)}
+        onSearch={(value) => { setAdminSearch(value.trim()); setAdminPage(1); }}
+      />
+    </div>
     {isError && <Alert type="error" showIcon message="Не удалось загрузить админку" description={apiError(error)} />}
-    <Table rowKey="id" loading={isLoading} columns={columns} dataSource={data?.data ?? []} scroll={{ x: 850 }} pagination={{ pageSize: 20 }} locale={{ emptyText: 'Тайтлов пока нет. Добавь первый.' }} />
+    <Table
+      rowKey="id"
+      loading={isLoading}
+      columns={columns}
+      dataSource={data?.data ?? []}
+      scroll={{ x: 850 }}
+      pagination={{
+        current: data?.current_page ?? adminPage,
+        pageSize: data?.per_page ?? 30,
+        total: data?.total ?? 0,
+        showSizeChanger: false,
+        onChange: (page) => setAdminPage(page),
+      }}
+      locale={{ emptyText: adminSearch ? 'По запросу ничего не найдено.' : 'Тайтлов пока нет. Добавь первый.' }}
+    />
 
     <ChapterManager title={chapterManager} authorSubmitted={chapterManager?.owner_user_id !== null && chapterManager?.owner_user_id !== undefined} onClose={() => setChapterManager(null)} onAddChapter={(title) => { setChapterManager(null); setErrorText(''); setPages([]); pageFileIds.current.clear(); ignoredPageFileIds.current.clear(); setUploadPercent(0); setChapterModal(title as AdminTitle); }} />
 

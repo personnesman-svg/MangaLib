@@ -6,21 +6,28 @@ import { useEffect, useRef, useState } from 'react';
 import { Alert, Button, Empty, Select, Skeleton, Space, Typography } from 'antd';
 import { ArrowLeftOutlined, ArrowRightOutlined, SettingOutlined } from '@ant-design/icons';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
-import { api, getReader } from '../api/client';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { api, csrf, getReader } from '../api/client';
 import { useAuth } from '../auth/AuthProvider';
+import axios from 'axios';
 
 /** Читалка главы: загружает страницы, управляет режимом просмотра и отправляет прогресс после небольшой паузы. */
 export function ReaderPage() {
   const { chapterId = '' } = useParams();
   const navigate = useNavigate();
   const { user } = useAuth();
+  const client = useQueryClient();
   const [width, setWidth] = useState('900');
   const [mode, setMode] = useState<'scroll' | 'page'>('scroll');
   const [pageNumber, setPageNumber] = useState(1);
   const [readerReady, setReaderReady] = useState(false);
   const sentProgress = useRef(0);
-  const { data, isLoading, isError } = useQuery({ queryKey: ['reader', chapterId], queryFn: () => getReader(chapterId) });
+  const { data, isLoading, isError, error } = useQuery({ queryKey: ['reader', chapterId], queryFn: () => getReader(chapterId) });
+  const ageConfirmationRequired = axios.isAxiosError(error) && error.response?.data?.code === 'age_confirmation_required';
+  const confirmAge = useMutation({
+    mutationFn: async () => { await csrf(); return api.post('/age-confirmation', { confirmed: true }); },
+    onSuccess: async () => { await client.invalidateQueries({ queryKey: ['reader', chapterId] }); },
+  });
   // При смене главы сбрасываем готовность и выбираем сохранённую страницу; requestAnimationFrame ждёт обновления DOM.
   useEffect(() => {
     setReaderReady(false);
@@ -47,15 +54,31 @@ export function ReaderPage() {
     return () => observer.disconnect();
   }, [data, mode]);
   useEffect(() => {
-  // AUDIT: FE-04 — запрос прогресса выполняется через api напрямую; CSRF-cookie не запрашивается именно перед этой мутацией.
     if (!data || !user || !readerReady || pageNumber === sentProgress.current) return;
     const timeout = window.setTimeout(() => {
       sentProgress.current = pageNumber;
-      void api.post('/reader/progress', { chapter_id: Number(chapterId), page_number: pageNumber }).catch(() => { sentProgress.current = 0; });
+      void (async () => {
+        try {
+          await csrf();
+          await api.post('/reader/progress', { chapter_id: Number(chapterId), page_number: pageNumber });
+        } catch {
+          sentProgress.current = 0;
+        }
+      })();
     }, 700);
     return () => window.clearTimeout(timeout);
   }, [data, user, readerReady, pageNumber, chapterId]);
   if (isLoading) return <Skeleton active paragraph={{ rows: 8 }} />;
+  if (ageConfirmationRequired) return <div className="page-stack">
+    <Link to="/"><Button icon={<ArrowLeftOutlined />}>К каталогу</Button></Link>
+    <Alert
+      type="warning"
+      showIcon
+      message="Глава предназначена только для совершеннолетних"
+      description="Чтобы открыть страницу главы, подтверди, что тебе исполнилось 18 лет. Подтверждение действует в этой сессии в течение двух часов."
+      action={<Button type="primary" loading={confirmAge.isPending} onClick={() => confirmAge.mutate()}>Мне исполнилось 18 лет</Button>}
+    />
+  </div>;
   if (isError || !data) return <Alert type="error" showIcon message="Не удалось открыть главу" description="Возможно, глава не опубликована или ещё не содержит страниц." />;
   if (!data.pages.length) return <Empty description="В этой главе пока нет страниц." />;
   // Переходит к соседней главе только если сервер вернул её id.

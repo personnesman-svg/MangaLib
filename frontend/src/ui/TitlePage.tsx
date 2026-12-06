@@ -25,7 +25,13 @@ export function TitlePage() {
   const lastViewedTitle = useRef<number | null>(null);
   const [form] = Form.useForm();
   // AUDIT: FE-07 — при любой ошибке (включая 404) экран показывает одно общее сообщение без разбора статуса.
-  const { data, isLoading, isError } = useQuery({ queryKey: ['title', slug], queryFn: () => getTitle(slug) });
+  const { data, isLoading, isError, error } = useQuery({ queryKey: ['title', slug], queryFn: () => getTitle(slug) });
+  const ageConfirmationRequired = axios.isAxiosError(error) && error.response?.data?.code === 'age_confirmation_required';
+  const confirmAge = useMutation({
+    mutationFn: async () => { await csrf(); return api.post('/age-confirmation', { confirmed: true }); },
+    onSuccess: async () => { message.success('Возраст подтверждён для этой сессии.'); await client.invalidateQueries({ queryKey: ['title', slug] }); },
+    onError: () => message.error('Не удалось подтвердить возраст. Повтори попытку.'),
+  });
   // Запрашивает личную библиотеку только для вошедшего пользователя, чтобы определить состояние кнопки закладки.
   // AUDIT: FE-07 — для определения одной закладки загружается полный ответ /library (включая историю чтения).
   const library = useQuery({
@@ -81,6 +87,16 @@ export function TitlePage() {
     onError: (error) => message.error(axios.isAxiosError(error) ? error.response?.data?.message ?? 'Не удалось удалить комментарий.' : 'Не удалось удалить комментарий.'),
   });
   if (isLoading) return <Skeleton active />;
+  if (ageConfirmationRequired) return <div className="page-stack">
+    <Link to="/"><Button icon={<ArrowLeftOutlined />}>К каталогу</Button></Link>
+    <Alert
+      type="warning"
+      showIcon
+      message="Материал предназначен только для совершеннолетних"
+      description="В этом произведении есть контент с рейтингом 18+. Подтверди, что тебе исполнилось 18 лет. Подтверждение действует в этой сессии в течение двух часов."
+      action={<Button type="primary" loading={confirmAge.isPending} onClick={() => confirmAge.mutate()}>Мне исполнилось 18 лет</Button>}
+    />
+  </div>;
   if (isError || !data) return <Alert type="error" message="Не удалось загрузить тайтл" showIcon />;
   return <div className="page-stack">
     <Link to="/"><Button icon={<ArrowLeftOutlined />}>К каталогу</Button></Link>

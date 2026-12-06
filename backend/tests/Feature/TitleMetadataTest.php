@@ -151,8 +151,14 @@ class TitleMetadataTest extends TestCase
             ->getJson('/api/library/bookmarks/' . $unpublished->id . '/status')
             ->assertNotFound();
 
-        $this->app['auth']->guard('web')->logout();
-        $this->getJson('/api/library/bookmarks/' . $bookmarked->id . '/status')->assertUnauthorized();
+    }
+
+    public function test_unauthenticated_user_cannot_check_bookmark_status(): void
+    {
+        $title = $this->makeTitle('bookmark-status-auth-required', true);
+
+        $this->getJson('/api/library/bookmarks/' . $title->id . '/status')
+            ->assertUnauthorized();
     }
 
     private function makeTitle(string $slug, bool $published): MangaTitle

@@ -31,7 +31,7 @@ services:
         condition: service_healthy
     networks: [app]
     healthcheck:
-      test: ["CMD-SHELL", "php -r '$socket = @fsockopen(\"127.0.0.1\", 9000); if ($socket) { fclose($socket); exit(0); } exit(1);'"]
+      test: ["CMD-SHELL", "php -r 'exit(@fsockopen(\"127.0.0.1\", 9000) ? 0 : 1);'"]
       interval: 10s
       timeout: 5s
       retries: 5

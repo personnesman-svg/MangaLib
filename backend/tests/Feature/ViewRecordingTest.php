@@ -72,6 +72,57 @@ class ViewRecordingTest extends TestCase
         $this->assertSame(0, (int) $this->title->fresh()->view_count);
     }
 
+
+
+    public function test_guest_view_can_be_counted_again_after_six_hour_window(): void
+    {
+        $uri = "/api/titles/{$this->title->id}/view";
+        $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.20'])
+            ->postJson($uri)
+            ->assertOk()
+            ->assertJsonPath('counted', true);
+
+        $this->travel(6)->hours();
+        $this->travel(1)->seconds();
+
+        $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.20'])
+            ->postJson($uri)
+            ->assertOk()
+            ->assertJsonPath('counted', true);
+
+        $this->assertSame(2, (int) $this->title->fresh()->view_count);
+    }
+
+    public function test_authenticated_users_have_independent_twenty_four_hour_view_windows(): void
+    {
+        $firstUser = User::factory()->create();
+        $secondUser = User::factory()->create();
+        $uri = "/api/titles/{$this->title->id}/view";
+
+        $this->actingAs($firstUser)->postJson($uri)->assertOk()->assertJsonPath('counted', true);
+        $this->actingAs($secondUser)->postJson($uri)->assertOk()->assertJsonPath('counted', true);
+        $this->actingAs($firstUser)->postJson($uri)->assertOk()->assertJsonPath('counted', false);
+
+        $this->assertSame(2, (int) $this->title->fresh()->view_count);
+
+        $this->travel(24)->hours();
+        $this->travel(1)->seconds();
+
+        $this->actingAs($firstUser)->postJson($uri)->assertOk()->assertJsonPath('counted', true);
+        $this->assertSame(3, (int) $this->title->fresh()->view_count);
+    }
+
+    public function test_view_endpoint_is_rate_limited(): void
+    {
+        $uri = "/api/titles/{$this->title->id}/view";
+
+        for ($attempt = 0; $attempt < 30; $attempt++) {
+            $this->postJson($uri)->assertOk();
+        }
+
+        $this->postJson($uri)->assertTooManyRequests();
+    }
+
     public function test_loading_title_details_does_not_increment_the_counter(): void
     {
         $this->getJson('/api/titles/' . $this->title->slug)->assertOk();

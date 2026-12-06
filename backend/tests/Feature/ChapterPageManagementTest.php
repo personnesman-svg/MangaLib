@@ -8,6 +8,7 @@ use App\Models\MangaTitle;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Http\UploadedFile;
 use Tests\TestCase;
 
 class ChapterPageManagementTest extends TestCase
@@ -129,6 +130,75 @@ class ChapterPageManagementTest extends TestCase
         $this->assertSame([1, 2], $this->chapter->pages()->orderBy('page_number')->pluck('page_number')->all());
         $this->assertSame([$first->id, $last->id], $this->chapter->pages()->orderBy('page_number')->pluck('id')->all());
         Storage::disk('public')->assertMissing($middle->image_path);
+        $this->assertFalse($this->chapter->fresh()->is_published);
+    }
+
+
+
+    public function test_author_upload_batch_preserves_selected_file_order_and_contiguous_numbers(): void
+    {
+        $first = UploadedFile::fake()->image('page-a.png', 101, 80);
+        $second = UploadedFile::fake()->image('page-b.png', 202, 80);
+        $third = UploadedFile::fake()->image('page-c.png', 303, 80);
+
+        $this->actingAs($this->author)
+            ->post("/api/author/titles/{$this->title->id}/chapters", [
+                'number' => 2,
+                'pages' => [$first, $second, $third],
+            ])
+            ->assertCreated();
+
+        $createdChapter = MangaChapter::query()
+            ->where('manga_title_id', $this->title->id)
+            ->where('number', 2)
+            ->firstOrFail();
+        $pages = $createdChapter->pages()->orderBy('page_number')->get();
+
+        $this->assertSame([1, 2, 3], $pages->pluck('page_number')->all());
+        $widths = $pages->map(
+            fn (ChapterPage $page) => getimagesize(Storage::disk('public')->path($page->image_path))[0]
+        )->all();
+        $this->assertSame([101, 202, 303], $widths);
+    }
+
+    public function test_author_can_replace_page_and_published_chapter_is_unpublished(): void
+    {
+        $page = $this->makePage(1);
+        $oldPath = $page->image_path;
+        $replacement = UploadedFile::fake()->image('replacement.png', 44, 60);
+
+        $this->actingAs($this->author)
+            ->put("/api/author/chapters/{$this->chapter->id}/pages/{$page->id}", [
+                'image' => $replacement,
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.page_number', 1);
+
+        $updated = $page->fresh();
+        $this->assertSame(1, (int) $updated->page_number);
+        $this->assertNotSame($oldPath, $updated->image_path);
+        Storage::disk('public')->assertMissing($oldPath);
+        Storage::disk('public')->assertExists($updated->image_path);
+        $this->assertFalse($this->chapter->fresh()->is_published);
+    }
+
+    public function test_admin_can_replace_any_page_without_unpublishing_chapter(): void
+    {
+        $admin = User::factory()->create();
+        $admin->forceFill(['role' => 'admin'])->save();
+        $page = $this->makePage(1);
+        $replacement = UploadedFile::fake()->image('admin-replacement.png', 48, 64);
+
+        $this->actingAs($admin)
+            ->put("/api/admin/chapters/{$this->chapter->id}/pages/{$page->id}", [
+                'image' => $replacement,
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.page_number', 1);
+
+        $this->assertTrue($this->chapter->fresh()->is_published);
+        Storage::disk('public')->assertMissing($page->image_path);
+        Storage::disk('public')->assertExists($page->fresh()->image_path);
     }
 
     private function makePage(int $number): ChapterPage

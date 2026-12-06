@@ -89,11 +89,18 @@ class CommentManagementTest extends TestCase
             ->assertJsonPath('total', 1);
 
         $this->actingAs($admin)
-            ->putJson("/api/admin/comments/{$comment->id}", ['is_visible' => false])
+            ->putJson("/api/admin/comments/{$comment->id}", ['is_visible' => false, 'content' => 'Moderated text'])
             ->assertOk()
-            ->assertJsonPath('data.is_visible', false);
+            ->assertJsonPath('data.is_visible', false)
+            ->assertJsonPath('data.content', 'Moderated text');
 
-        $this->assertDatabaseHas('comments', ['id' => $comment->id, 'is_visible' => 0]);
+        $this->assertNotNull($comment->fresh()->edited_at);
+
+        $this->getJson("/api/titles/{$this->title->id}/comments")
+            ->assertOk()
+            ->assertJsonCount(0, 'data.data');
+
+        $this->assertDatabaseHas('comments', ['id' => $comment->id, 'is_visible' => 0, 'content' => 'Moderated text']);
 
         $this->actingAs($admin)
             ->deleteJson("/api/admin/comments/{$comment->id}")
@@ -113,6 +120,27 @@ class CommentManagementTest extends TestCase
         $this->actingAs($this->other)
             ->deleteJson("/api/admin/comments/{$comment->id}")
             ->assertForbidden();
+    }
+
+
+
+    public function test_owner_can_edit_own_reply_and_edited_timestamp_is_returned(): void
+    {
+        $parent = $this->makeComment($this->other);
+        $reply = $this->title->comments()->create([
+            'user_id' => $this->owner->id,
+            'parent_id' => $parent->id,
+            'content' => 'My original reply',
+            'is_visible' => true,
+        ]);
+
+        $this->actingAs($this->owner)
+            ->putJson("/api/comments/{$reply->id}", ['content' => 'My edited reply'])
+            ->assertOk()
+            ->assertJsonPath('data.content', 'My edited reply')
+            ->assertJsonPath('data.edited_at', fn ($value) => !empty($value));
+
+        $this->assertNotNull($reply->fresh()->edited_at);
     }
 
     private function makeComment(User $user): Comment

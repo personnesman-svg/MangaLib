@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
+    /** Создаёт nullable timestamp рядом с content; старые комментарии остаются корректными и не считаются отредактированными. */
     public function up(): void
     {
         Schema::table('comments', function (Blueprint $table) {

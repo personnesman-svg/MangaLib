@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\Schema;
 /** Анонимная миграция, которую Laravel запускает по имени файла и записывает в таблицу migrations. */
 return new class extends Migration {
     /**
-     * Применяет изменение схемы. Некоторые миграции также переносят значения в новые поля.
+     * Расширяет тайтл поисковыми/редакционными метаданными. alternative_names — JSON-массив, release_year индексируется для фильтров, content_type и age_rating ограничены enum, цветность хранится boolean.
      */
     public function up(): void
     {

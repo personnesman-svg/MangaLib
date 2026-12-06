@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\Schema;
 /** Анонимная миграция, которую Laravel запускает по имени файла и записывает в таблицу migrations. */
 return new class extends Migration {
     /**
-     * Применяет изменение схемы. Некоторые миграции также переносят значения в новые поля.
+     * Создаёт очередь заявок на авторство с applicant, статусом, мотивацией и optional reviewer. Индексы по (user_id, created_at) и (status, created_at) поддерживают кабинет пользователя и административную очередь; удаление аккаунта удаляет заявку, удаление reviewer сохраняет заявку.
      */
     public function up(): void
     {

@@ -19,10 +19,10 @@ use Throwable;
  */
 class ChapterPageManager
 {
-    public function list(MangaChapter $chapter): Collection
+    public function list(MangaChapter $chapter, string $scope = 'public'): Collection
     {
         return $chapter->pages()->orderBy('page_number')->orderBy('id')->get()->map(
-            fn (ChapterPage $page) => $this->present($page)
+            fn (ChapterPage $page) => $this->present($page, $scope)
         );
     }
 
@@ -128,13 +128,19 @@ class ChapterPageManager
         return $updated;
     }
 
-    public function present(ChapterPage $page): array
+    public function present(ChapterPage $page, string $scope = 'public'): array
     {
+        $prefix = match ($scope) {
+            'author' => '/api/author/pages/',
+            'admin' => '/api/admin/pages/',
+            default => '/api/pages/',
+        };
+
         return [
             'id' => $page->id,
             'page_number' => (int) $page->page_number,
             'image_path' => $page->image_path,
-            'url' => asset('storage/' . $page->image_path),
+            'url' => $prefix . $page->id . '/image',
         ];
     }
 

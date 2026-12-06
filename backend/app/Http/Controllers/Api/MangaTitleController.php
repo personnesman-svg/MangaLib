@@ -10,6 +10,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\MangaTitle;
 use App\Models\MangaChapter;
+use App\Support\AgeGate;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Request;
@@ -56,17 +57,19 @@ class MangaTitleController extends Controller
         // AUDIT: BE-09 — каталог отдаёт полное description и использует поиск LIKE %...%; на карточке тайтла главы загружаются без отдельной пагинации.
         $titles = $query->paginate(24)->withQueryString();
         $titles->getCollection()->transform(fn (MangaTitle $title) => [
+            // 18+ карточки остаются видимыми в каталоге, но текст и обложка скрыты до подтверждения.
+
             'id' => $title->id, 'slug' => $title->slug, 'name' => $title->name,
-            'description' => $title->description,
+            'description' => ($title->age_rating !== '18+' || AgeGate::isConfirmed($request)) ? $title->description : null,
             'original_name' => $title->original_name,
-            'alternative_names' => $title->alternative_names ?? [],
+            'alternative_names' => ($title->age_rating !== '18+' || AgeGate::isConfirmed($request)) ? ($title->alternative_names ?? []) : [],
             'author' => $title->author,
             'artist' => $title->artist,
             'release_year' => $title->release_year,
             'content_type' => $title->content_type,
             'age_rating' => $title->age_rating,
             'is_colored' => $title->is_colored,
-            'cover_url' => $title->cover_path ? asset('storage/' . $title->cover_path) : null,
+            'cover_url' => ($title->age_rating !== '18+' || AgeGate::isConfirmed($request)) && $title->cover_path ? asset('storage/' . $title->cover_path) : null,
             'status' => $title->status, 'genres' => $title->genres->pluck('name')->values(),
             'latest_chapter' => $title->latest_chapter_number !== null ? MangaChapter::formatNumber($title->latest_chapter_number) : null,
             'view_count' => $title->view_count,
@@ -87,6 +90,9 @@ class MangaTitleController extends Controller
     public function recordView(Request $request, MangaTitle $title)
     {
         abort_unless($title->is_published, 404);
+        if ($response = AgeGate::responseFor($request, (string) $title->age_rating)) {
+            return $response;
+        }
 
         $user = $request->user();
         if ($user) {
@@ -108,12 +114,15 @@ class MangaTitleController extends Controller
         return response()->json(['view_count' => $viewCount, 'counted' => $counted]);
     }
 
-    public function show(string $slug)
+    public function show(Request $request, string $slug)
     {
         $title = MangaTitle::query()->where('slug', $slug)->where('is_published', true)
             ->with('genres:id,name,slug')
             ->with(['chapters' => fn ($query) => $query->where('is_published', true)->withCount('pages')->orderByDesc('number')])
             ->firstOrFail();
+        if ($response = AgeGate::responseFor($request, (string) $title->age_rating)) {
+            return $response;
+        }
         return response()->json(['data' => [
             'id' => $title->id, 'slug' => $title->slug, 'name' => $title->name,
             'description' => $title->description,

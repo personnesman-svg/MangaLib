@@ -124,7 +124,7 @@ class AuthorChapterController extends Controller
     {
         $this->authorizeChapter($request, $chapter);
 
-        return response()->json(['data' => $this->pageManager->list($chapter)]);
+        return response()->json(['data' => $this->pageManager->list($chapter, 'author')]);
     }
 
     public function reorderPages(Request $request, MangaChapter $chapter)
@@ -173,7 +173,7 @@ class AuthorChapterController extends Controller
             'page_id' => $page,
         ]);
 
-        return response()->json(['data' => $this->pageManager->present($updated)]);
+        return response()->json(['data' => $this->pageManager->present($updated, 'author')]);
     }
 
     public function destroy(Request $request, MangaChapter $chapter)

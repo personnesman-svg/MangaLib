@@ -166,7 +166,7 @@ class AdminChapterController extends Controller
 
     public function pages(MangaChapter $chapter)
     {
-        return response()->json(['data' => $this->pageManager->list($chapter)]);
+        return response()->json(['data' => $this->pageManager->list($chapter, 'admin')]);
     }
 
     public function reorderPages(Request $request, MangaChapter $chapter)
@@ -212,7 +212,7 @@ class AdminChapterController extends Controller
             'page_id' => $page,
         ]);
 
-        return response()->json(['data' => $this->pageManager->present($updated)]);
+        return response()->json(['data' => $this->pageManager->present($updated, 'admin')]);
     }
 
     public function destroy(MangaChapter $chapter)

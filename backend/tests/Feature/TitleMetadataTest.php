@@ -151,7 +151,7 @@ class TitleMetadataTest extends TestCase
             ->getJson('/api/library/bookmarks/' . $unpublished->id . '/status')
             ->assertNotFound();
 
-        auth()->logout();
+        $this->app['auth']->guard('web')->logout();
         $this->getJson('/api/library/bookmarks/' . $bookmarked->id . '/status')->assertUnauthorized();
     }
 

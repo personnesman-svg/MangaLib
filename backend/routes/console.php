@@ -8,12 +8,13 @@
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
 
-// Периодическая очистка orphan-файлов запускается только после 24 часов с момента записи.
+// 24-часовое окно исключает файлы, которые могли появиться до commit DB transaction или ещё загружаться.
+// withoutOverlapping предотвращает параллельный запуск двух очисток одного uploads volume.
 Schedule::command('manga:cleanup-orphaned-pages --older-than=24')
     ->dailyAt('03:20')
     ->withoutOverlapping();
 
-// Пример простой команды, зарегистрированной непосредственно в маршрутах Artisan.
+// Диагностическая команда без доступа к данным: проверяет, что Laravel загрузил console routes.
 Artisan::command('manga:about', function () {
     $this->info('Manga Platform API');
 });

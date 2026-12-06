@@ -19,6 +19,12 @@ services:
       DB_DATABASE: ${DB_DATABASE:-manga}
       DB_USERNAME: ${DB_USERNAME:-manga}
       DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      CACHE_STORE: redis
+      REDIS_CLIENT: predis
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_DB: 0
+      REDIS_CACHE_DB: 1
       FILESYSTEM_DISK: public
       SANCTUM_STATEFUL_DOMAINS: ${SANCTUM_STATEFUL_DOMAINS:-localhost,localhost:5173,localhost:8080,127.0.0.1,127.0.0.1:5173,127.0.0.1:8080}
       SESSION_DRIVER: database
@@ -28,6 +34,8 @@ services:
       - manga_uploads:/var/www/html/storage/app/public
     depends_on:
       db:
+        condition: service_healthy
+      redis:
         condition: service_healthy
     networks: [app]
     healthcheck:
@@ -66,6 +74,24 @@ services:
         max-file: "5"
     restart: unless-stopped
 
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks: [app]
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+    restart: unless-stopped
+
   nginx:
     build:
       context: .
@@ -91,6 +117,8 @@ services:
     restart: unless-stopped
 
 volumes:
+  redis_data:
+    name: ${VOLUME_PREFIX:-manga-platform}_redis_data
   mysql_data:
     name: ${VOLUME_PREFIX:-manga-platform}_mysql_data
   manga_uploads:

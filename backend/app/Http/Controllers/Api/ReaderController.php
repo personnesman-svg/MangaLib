@@ -31,19 +31,18 @@ class ReaderController extends Controller
         $next = MangaChapter::where('manga_title_id', $chapter->manga_title_id)->where('is_published', true)
             ->where('number', '>', $chapter->number)->orderBy('number')->value('id');
 
+        // GET is read-only: only use an existing progress record for this exact chapter.
+        // Writes are handled by POST /reader/progress after the reader has mounted and when its page changes.
         $resumePage = 1;
-        // AUDIT: FE-05 — GET чтения для вошедшего пользователя изменяет reading_progress и last_read_at.
         if ($request->user()) {
-            $progress = $request->user()->readingProgress()->where('manga_title_id', $chapter->manga_title_id)->first();
-            if (!$progress || (int) $progress->manga_chapter_id !== (int) $chapter->id) {
-                $progress = $request->user()->readingProgress()->updateOrCreate(
-                    ['manga_title_id' => $chapter->manga_title_id],
-                    ['manga_chapter_id' => $chapter->id, 'page_number' => 1, 'last_read_at' => now()],
-                );
-            } else {
-                $progress->update(['last_read_at' => now()]);
+            $progress = $request->user()->readingProgress()
+                ->where('manga_title_id', $chapter->manga_title_id)
+                ->where('manga_chapter_id', $chapter->id)
+                ->first();
+
+            if ($progress) {
+                $resumePage = min(max(1, (int) $progress->page_number), max(1, $chapter->pages->count()));
             }
-            $resumePage = min(max(1, (int) $progress->page_number), max(1, $chapter->pages->count()));
         }
 
         return response()->json(['data' => [

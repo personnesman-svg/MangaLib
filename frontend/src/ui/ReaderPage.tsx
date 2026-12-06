@@ -21,6 +21,7 @@ export function ReaderPage() {
   const [mode, setMode] = useState<'scroll' | 'page'>('scroll');
   const [pageNumber, setPageNumber] = useState(1);
   const [readerReady, setReaderReady] = useState(false);
+  const [readyChapterId, setReadyChapterId] = useState<string | null>(null);
   const sentProgress = useRef(0);
   const { data, isLoading, isError, error } = useQuery({ queryKey: ['reader', chapterId], queryFn: () => getReader(chapterId) });
   const ageConfirmationRequired = axios.isAxiosError(error) && error.response?.data?.code === 'age_confirmation_required';
@@ -31,10 +32,16 @@ export function ReaderPage() {
   // При смене главы сбрасываем готовность и выбираем сохранённую страницу; requestAnimationFrame ждёт обновления DOM.
   useEffect(() => {
     setReaderReady(false);
+    setReadyChapterId(null);
     const resume = data?.resume_page_number ?? 1;
-    setPageNumber(resume); sentProgress.current = resume;
+    setPageNumber(resume);
+    // Force the initial POST as well; the GET above no longer writes a progress record.
+    sentProgress.current = 0;
     if (!data) return;
-    const readyFrame = window.requestAnimationFrame(() => setReaderReady(true));
+    const readyFrame = window.requestAnimationFrame(() => {
+      setReadyChapterId(chapterId);
+      setReaderReady(true);
+    });
     return () => window.cancelAnimationFrame(readyFrame);
   }, [chapterId, data?.resume_page_number]);
   // AUDIT: FE-05 — при переключении режима эффект снова скроллит к сохранённой странице, а не обязательно к текущей.
@@ -54,7 +61,7 @@ export function ReaderPage() {
     return () => observer.disconnect();
   }, [data, mode]);
   useEffect(() => {
-    if (!data || !user || !readerReady || pageNumber === sentProgress.current) return;
+    if (!data || !user || !readerReady || readyChapterId !== chapterId || pageNumber === sentProgress.current) return;
     const timeout = window.setTimeout(() => {
       sentProgress.current = pageNumber;
       void (async () => {
@@ -67,7 +74,7 @@ export function ReaderPage() {
       })();
     }, 700);
     return () => window.clearTimeout(timeout);
-  }, [data, user, readerReady, pageNumber, chapterId]);
+  }, [data, user, readerReady, readyChapterId, pageNumber, chapterId]);
   if (isLoading) return <Skeleton active paragraph={{ rows: 8 }} />;
   if (ageConfirmationRequired) return <div className="page-stack">
     <Link to="/"><Button icon={<ArrowLeftOutlined />}>К каталогу</Button></Link>

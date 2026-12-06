@@ -1,4 +1,15 @@
-# Локальные env-файлы, Composer vendor и приватные ключи исключаются из Git.
-/.env
 /vendor
+/.env
+/.env.*
+!/.env.example
+/.phpunit.cache
+/.phpunit.result.cache
+.phpunit.cache
+/auth.json
+/public/build
+/public/hot
+/public/storage
 /storage/*.key
+/storage/pail
+/bootstrap/cache/*.php
+!/bootstrap/cache/.gitignore

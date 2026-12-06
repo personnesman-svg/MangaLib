@@ -1,0 +1,47 @@
+name: Resolve Composer Lock
+
+on:
+  push:
+    branches:
+      - debug-and-fix
+    paths:
+      - "backend/composer.json"
+      - ".github/workflows/resolve-composer-lock.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  resolve-lock:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up PHP and Composer
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+          coverage: none
+          tools: composer:v2
+
+      - name: Resolve exact dependency versions
+        working-directory: backend
+        run: composer update --no-install --no-scripts --no-interaction --prefer-dist --no-progress
+
+      - name: Validate lock consistency
+        working-directory: backend
+        run: composer validate --strict
+
+      - name: Commit generated lock file
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add backend/composer.lock
+          if ! git diff --cached --quiet; then
+            git commit -m "build(ARCH-01): commit Composer lock file"
+            git push origin "HEAD:$GITHUB_REF_NAME"
+          fi

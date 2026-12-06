@@ -26,8 +26,14 @@ return new class extends Migration {
             $table->boolean('is_published')->default(false)->index();
             $table->timestamps();
             $table->index(['is_published', 'updated_at']);
-            $table->fullText(['name', 'description']);
         });
+
+        // MySQL/MariaDB use FULLTEXT for production search; SQLite test runs use LIKE queries.
+        if (Schema::getConnection()->getDriverName() !== 'sqlite') {
+            Schema::table('manga_titles', function (Blueprint $table) {
+                $table->fullText(['name', 'description']);
+            });
+        }
     }
 
     /**

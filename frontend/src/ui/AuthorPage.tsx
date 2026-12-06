@@ -1,6 +1,7 @@
 /**
- * Назначение: Авторский раздел: обычный пользователь отправляет заявку, одобренный автор управляет своими тайтлами и главами.
- * Компонент/модуль работает в браузере; сетевые запросы и побочные эффекты отмечены рядом с соответствующим кодом.
+ * Авторский раздел объединяет два состояния аккаунта: заявку для роли user и рабочее пространство для author.
+ * Admin получает переход в админку. Авторские API дополнительно проверяют ownership и отправляют правки на модерацию.
+ * Загрузки используют multipart, длинный timeout и progress; сервер остаётся источником статуса публикации.
  */
 import { useRef, useState } from 'react';
 import {
@@ -95,6 +96,7 @@ export function AuthorPage() {
     onError: (error) => message.error(apiError(error)),
   });
 
+  // Страницу используют три роли: admin переходит в админку, author получает рабочее место, user подаёт/отслеживает заявку.
   if (user?.role === 'admin') {
     return <Result status="info" title="Ты уже администратор" subTitle="Управление авторами и публикациями находится в админке." extra={<Link to="/admin"><Button type="primary">Открыть админку</Button></Link>} />;
   }
@@ -171,7 +173,9 @@ function AuthorWorkspace() {
   const [chapterTitle, setChapterTitle] = useState<ChapterTitle | null>(null);
   const [cover, setCover] = useState<File | null>(null);
   const [pages, setPages] = useState<(File & { uid: string })[]>([]);
+  // Сохраняем uid уже включённых файлов, потому что Ant Design вызывает beforeUpload отдельно для каждого элемента batch.
   const pageFileIds = useRef(new Set<string>());
+  // UID batch, отклонённого по лимиту, игнорируется до удаления/сброса выбора, чтобы его файлы не попали повторно в state.
   const ignoredPageFileIds = useRef(new Set<string>());
   const [uploadPercent, setUploadPercent] = useState(0);
   const [errorText, setErrorText] = useState('');
@@ -215,7 +219,8 @@ function AuthorWorkspace() {
     accept: 'image/jpeg,image/png,image/webp,image/avif',
   };
 
-  // Поля формы кодируются в FormData; файл обложки добавляется отдельно от текстовых значений.
+  // Массивы отправляются как genres[]/alternative_names[] для Laravel; отдельный флаг нужен, чтобы явно очистить пустой список альтернативных имён.
+  // Файл обложки добавляется отдельной multipart-частью; upload timeout и progress отличаются от обычного JSON API.
   // FIXED: FE-01 — загрузка и замена обложки используют отдельный 15-минутный timeout и показывают прогресс.
   const saveTitle = useMutation({
     mutationFn: async (values: Record<string, unknown>) => {

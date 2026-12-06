@@ -3,7 +3,7 @@
  * Компонент/модуль работает в браузере; сетевые запросы и побочные эффекты отмечены рядом с соответствующим кодом.
  */
 import { useMemo, useRef, useState } from 'react';
-// AUDIT: FE-03 — используется статический message API antd; в React 19/antd v5 совместимость и контекст темы требуют проверки в браузере.
+// App.useApp берёт message context от верхнего <AntdApp>; не используем статический message API вне React-контекста.
 import { Alert, Button, Checkbox, Form, Input, InputNumber, Modal, Popconfirm, Select, Space, Table, Tag, Typography, Upload, Progress, App } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import type { UploadProps } from 'antd';

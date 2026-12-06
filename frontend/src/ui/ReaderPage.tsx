@@ -1,6 +1,7 @@
 /**
- * Назначение: Читалка главы: переключает прокрутку/постраничный режим, наблюдает за видимой страницей и сохраняет прогресс чтения.
- * Компонент/модуль работает в браузере; сетевые запросы и побочные эффекты отмечены рядом с соответствующим кодом.
+ * Читалка главы: переключает scroll/page mode, загружает защищённые страницы и сохраняет прогресс пользователя.
+ * Scroll mode определяет активную страницу через IntersectionObserver; запись на сервер debounce-ится,
+ * чтобы не отправлять POST на каждый пиксель прокрутки. GET читалки остаётся read-only.
  */
 import { useEffect, useRef, useState } from 'react';
 import { Alert, Button, Empty, Select, Skeleton, Space, Typography } from 'antd';
@@ -60,6 +61,7 @@ export function ReaderPage() {
     });
     return () => window.cancelAnimationFrame(frame);
   }, [data, mode]);
+  // Наблюдаем страницы в scroll mode; при нескольких видимых выбираем верхнюю, чтобы прогресс соответствовал началу viewport.
   useEffect(() => {
     if (!data || mode !== 'scroll' || typeof IntersectionObserver === 'undefined') return;
     const elements = document.querySelectorAll<HTMLElement>('[data-reader-page]');
@@ -70,6 +72,8 @@ export function ReaderPage() {
     elements.forEach((element) => observer.observe(element));
     return () => observer.disconnect();
   }, [data, mode]);
+  // Не сохраняем прогресс до первого layout и подтверждения загрузки именно текущей главы; ref убирает повторы одного page_number.
+  // Короткий debounce объединяет частые изменения активной страницы при прокрутке/навигации.
   useEffect(() => {
     if (!data || !user || !readerReady || readyChapterId !== chapterId || pageNumber === sentProgress.current) return;
     const timeout = window.setTimeout(() => {

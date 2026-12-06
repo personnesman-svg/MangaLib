@@ -15,6 +15,7 @@ use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CommentController;
 use App\Http\Controllers\Api\AdminCommentController;
 use App\Http\Controllers\Api\GenreController;
+use App\Http\Controllers\Api\HealthController;
 use App\Http\Controllers\Api\LibraryController;
 use App\Http\Controllers\Api\MangaTitleController;
 use App\Http\Controllers\Api\ReaderController;
@@ -26,7 +27,7 @@ use Illuminate\Support\Facades\Route;
 // AUDIT: LEGAL-01 — в SPA/API нет ToS, Privacy, takedown/DMCA-процесса и экспорта/удаления пользовательских данных.
 // AUDIT: SEC-06 — не предусмотрены сброс/смена пароля, управление email, удаление аккаунта, 2FA и журнал действий администратора.
 // Публичная проверка API: не раскрывает сведения о базе или окружении.
-Route::get('/health', fn () => response()->json(['status' => 'ok']));
+Route::get('/health', HealthController::class);
 Route::post('/age-confirmation', [AgeConfirmationController::class, 'store'])->middleware('throttle:10,1');
 Route::get('/pages/{page}/image', [ChapterPageImageController::class, 'publicImage'])->name('api.pages.image');
 Route::get('/titles/{title}/cover', [MangaCoverImageController::class, 'publicImage']);

@@ -43,12 +43,18 @@ RUN set -eux; \
         fi; \
     done; \
     apk del .build-deps; \
+    cp "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini"; \
     printf '%s\n' \
         'upload_max_filesize=16M' \
         'post_max_size=460M' \
         'max_file_uploads=30' \
         'max_execution_time=600' \
         'memory_limit=512M' \
+        'opcache.enable=1' \
+        'opcache.memory_consumption=192' \
+        'opcache.interned_strings_buffer=16' \
+        'opcache.max_accelerated_files=20000' \
+        'opcache.validate_timestamps=0' \
         > /usr/local/etc/php/conf.d/manga.ini; \
     printf '%s\n' '[www]' 'request_terminate_timeout=600' > /usr/local/etc/php-fpm.d/zz-manga.conf
 
@@ -59,4 +65,4 @@ RUN mkdir -p storage/app/public storage/framework/cache/data storage/framework/s
     && chown -R www-data:www-data storage bootstrap/cache
 
 EXPOSE 9000
-CMD ["php-fpm", "-F"]
+CMD ["sh", "-c", "php artisan optimize && exec php-fpm -F"]

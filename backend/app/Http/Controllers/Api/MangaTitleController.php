@@ -33,7 +33,7 @@ class MangaTitleController extends Controller
             'page' => ['sometimes', 'integer', 'min:1'],
         ]);
 
-        // AUDIT: SEC-03 — age_rating участвует в ответе ниже, но каталог не ограничивает 18+ контент по возрасту/профилю.
+        // FIXED: SEC-03 — descriptions, alternative names and cover URLs for 18+ titles are gated until session confirmation.
         $query = MangaTitle::query()->where('is_published', true)->with('genres:id,name,slug')
             ->withMax(['chapters as latest_chapter_number' => fn ($q) => $q->where('is_published', true)], 'number');
         if (!empty($validated['search'])) {
@@ -137,7 +137,7 @@ class MangaTitleController extends Controller
             'cover_url' => $title->cover_path ? '/api/titles/' . $title->id . '/cover' : null,
             'status' => $title->status, 'genres' => $title->genres->pluck('name')->values(),
             'view_count' => $title->view_count,
-            // AUDIT: BE-08 — DECIMAL может сериализоваться строкой с завершающими нулями (например, 12.000).
+            // FIXED: BE-08 — chapter numbers are formatted without insignificant DECIMAL zeroes.
             'latest_chapter' => $title->chapters->first()?->display_number,
             'updated_at' => $title->updated_at?->toISOString(),
             'chapters' => $title->chapters->map(fn ($chapter) => [

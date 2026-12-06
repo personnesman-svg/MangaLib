@@ -20,12 +20,12 @@ class LibraryController extends Controller
     public function index(Request $request)
     {
         $user = $request->user();
-        // AUDIT: BE-07 — закладки и история ниже не фильтруются по is_published, поэтому могут ссылаться на снятый тайтл.
+        // FIXED: BE-07 — закладки и история содержат только опубликованные тайтлы/главы.
         $bookmarks = $user->bookmarks()->where('is_published', true)->with('genres:id,name,slug')->withMax(['chapters as latest_chapter_number' => fn ($query) => $query->where('is_published', true)], 'number')->orderByDesc('manga_titles.updated_at')->get();
         $history = $user->readingProgress()->whereHas('title', fn ($query) => $query->where('is_published', true))->whereHas('chapter', fn ($query) => $query->where('is_published', true))->with(['title:id,slug,name,cover_path,status', 'chapter:id,number,name'])->orderByDesc('last_read_at')->limit(100)->get()->map(fn ($progress) => [
             'title' => [
                 'id' => $progress->title->id, 'slug' => $progress->title->slug, 'name' => $progress->title->name,
-                'cover_url' => $progress->title->cover_path ? asset('storage/' . $progress->title->cover_path) : null,
+                'cover_url' => $progress->title->cover_path ? '/api/titles/' . $progress->title->id . '/cover' : null,
             ],
             'chapter' => $progress->chapter ? ['id' => $progress->chapter->id, 'number' => $progress->chapter->display_number] : null,
             'page_number' => $progress->page_number,
@@ -34,7 +34,7 @@ class LibraryController extends Controller
         return response()->json([
             'bookmarks' => $bookmarks->map(fn ($title) => [
                 'id' => $title->id, 'slug' => $title->slug, 'name' => $title->name,
-                'cover_url' => $title->cover_path ? asset('storage/' . $title->cover_path) : null,
+                'cover_url' => $title->cover_path ? '/api/titles/' . $title->id . '/cover' : null,
                 'status' => $title->status, 'latest_chapter' => $title->latest_chapter_number !== null ? \App\Models\MangaChapter::formatNumber($title->latest_chapter_number) : null,
             ]),
             'history' => $history,

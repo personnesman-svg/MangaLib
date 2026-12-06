@@ -94,8 +94,7 @@ class AdminChapterController extends Controller
             'is_published' => ['sometimes', 'boolean'],
         ]);
 
-        $wasPublished = $chapter->is_published;
-        DB::transaction(function () use ($chapter, $data, &$wasPublished) {
+        DB::transaction(function () use ($chapter, $data) {
             $lockedChapter = MangaChapter::query()->lockForUpdate()->findOrFail($chapter->id);
             if (array_key_exists('number', $data)) {
                 abort_if(
@@ -118,7 +117,7 @@ class AdminChapterController extends Controller
             }
 
             $lockedChapter->update($data);
-            if ($wasPublished !== $lockedChapter->is_published) {
+            if ($data !== []) {
                 $lockedChapter->title()->first()?->touch();
             }
         });

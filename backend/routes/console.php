@@ -6,6 +6,12 @@
  */
 
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Schedule;
+
+// Периодическая очистка orphan-файлов запускается только после 24 часов с момента записи.
+Schedule::command('manga:cleanup-orphaned-pages --older-than=24')
+    ->dailyAt('03:20')
+    ->withoutOverlapping();
 
 // Пример простой команды, зарегистрированной непосредственно в маршрутах Artisan.
 Artisan::command('manga:about', function () {

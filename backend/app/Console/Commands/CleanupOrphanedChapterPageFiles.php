@@ -19,6 +19,11 @@ class CleanupOrphanedChapterPageFiles extends Command
 
     protected $description = 'Удаляет старые файлы страниц глав без записи в chapter_pages';
 
+    /**
+     * Обходит только chapters/, проверяет возраст файла и наличие ссылки в chapter_pages.
+     * --dry-run проходит те же проверки, но не удаляет файлы; ошибки одного файла считаются
+     * отдельно, чтобы не прерывать очистку остальных и вернуть FAILURE оператору при проблемах.
+     */
     public function handle(): int
     {
         $hours = filter_var($this->option('older-than'), FILTER_VALIDATE_INT);
@@ -33,12 +38,14 @@ class CleanupOrphanedChapterPageFiles extends Command
         $removed = 0;
         $failed = 0;
 
+        // Обложки лежат в другом каталоге и этой командой не затрагиваются.
         foreach ($disk->allFiles('chapters') as $path) {
             try {
                 if ($disk->lastModified($path) >= $cutoff) {
                     continue;
                 }
 
+                // Ссылка в БД — источник истины: нельзя удалять файл, даже старый, если он ещё используется страницей.
                 if (ChapterPage::query()->where('image_path', $path)->exists()) {
                     continue;
                 }

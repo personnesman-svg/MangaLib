@@ -1,7 +1,7 @@
 # Основной стек приложения: PHP-FPM backend, MySQL, Nginx и общие Docker volumes для базы/загрузок.
 # Production overlay добавляет Caddy; локальный override публикует Nginx на localhost:8080.
 # FIXED: INF-04 — production по умолчанию использует Secure cookie; локальный .env.example явно задаёт false для HTTP.
-# AUDIT: INF-07 — для backend/nginx пока нет healthcheck и ротации логов; это отдельная эксплуатационная правка.
+# FIXED: INF-07 — backend/Nginx healthchecks and bounded json-file logs are configured below.
 services:
   backend:
     build:
@@ -30,6 +30,17 @@ services:
       db:
         condition: service_healthy
     networks: [app]
+    healthcheck:
+      test: ["CMD-SHELL", "php -r '$socket = @fsockopen(\"127.0.0.1\", 9000); if ($socket) { fclose($socket); exit(0); } exit(1);'"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
     restart: unless-stopped
 
   db:
@@ -48,6 +59,11 @@ services:
       timeout: 5s
       retries: 20
     networks: [app]
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
     restart: unless-stopped
 
   nginx:
@@ -57,8 +73,21 @@ services:
     expose: ["80"]
     volumes:
       - manga_uploads:/var/www/html/storage/app/public:ro
-    depends_on: [backend]
+    depends_on:
+      backend:
+        condition: service_healthy
     networks: [app]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/api/health | grep -q 'status.*ok'"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
     restart: unless-stopped
 
 volumes:

@@ -2,7 +2,7 @@
 # The runtime stage receives the complete Laravel application and its vendor directory.
 # FIXED: ARCH-01 — Docker больше не генерирует случайный Laravel skeleton при каждой сборке; зависимости устанавливаются из composer.lock.
 # FIXED: INF-02 — docker compose build --no-cache успешно прошёл в GitHub Actions для этого Dockerfile и PHP 8.4.
-# AUDIT: INF-01 — current upload limits are intentionally preserved here; they will be restricted in the INF-01 phase.
+# FIXED: INF-01 — PHP limits match 30 × 15 MB chapter batches; Nginx applies the same cap only to upload endpoints.
 FROM php:8.4-cli-alpine AS vendor
 
 # Composer PHAR is copied from the official Composer image; PHP itself remains the project's exact 8.4 runtime.
@@ -43,12 +43,12 @@ RUN set -eux; \
     apk del .build-deps; \
     printf '%s\n' \
         'upload_max_filesize=16M' \
-        'post_max_size=512M' \
-        'max_file_uploads=501' \
-        'max_execution_time=300' \
+        'post_max_size=460M' \
+        'max_file_uploads=30' \
+        'max_execution_time=600' \
         'memory_limit=512M' \
         > /usr/local/etc/php/conf.d/manga.ini; \
-    printf '%s\n' '[www]' 'request_terminate_timeout=300' > /usr/local/etc/php-fpm.d/zz-manga.conf
+    printf '%s\n' '[www]' 'request_terminate_timeout=600' > /usr/local/etc/php-fpm.d/zz-manga.conf
 
 WORKDIR /var/www/html
 COPY --from=vendor /app /var/www/html/

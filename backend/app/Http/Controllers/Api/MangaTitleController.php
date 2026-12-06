@@ -54,7 +54,7 @@ class MangaTitleController extends Controller
             'name' => $query->orderBy('name'),
             default => $query->orderByDesc('updated_at'),
         };
-        // AUDIT: BE-09 — каталог отдаёт полное description и использует поиск LIKE %...%; на карточке тайтла главы загружаются без отдельной пагинации.
+        // Текущий контракт каталога возвращает описание целиком и использует LIKE-поиск; главы в карточке загружаются списком. При росте каталога стоит отдельно рассмотреть укороченное описание и пагинацию глав.
         $titles = $query->paginate(24)->withQueryString();
         $titles->getCollection()->transform(fn (MangaTitle $title) => [
             // 18+ карточки остаются видимыми в каталоге, но текст и обложка скрыты до подтверждения.

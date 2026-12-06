@@ -133,7 +133,7 @@ export function AdminPage() {
   }, onSuccess: async () => { message.success('Глава добавлена.'); const titleId = chapterModal?.id; const titleSlug = chapterModal?.slug; setChapterModal(null); setPages([]); pageFileIds.current.clear(); ignoredPageFileIds.current.clear(); setUploadPercent(0); chapterForm.resetFields(); await Promise.all([client.invalidateQueries({ queryKey: ['admin-titles'] }), client.invalidateQueries({ queryKey: ['titles'] }), ...(titleId ? [client.invalidateQueries({ queryKey: ['admin-chapters', titleId] })] : []), ...(titleSlug ? [client.invalidateQueries({ queryKey: ['title', titleSlug] })] : [])]); }, onError: (e) => setErrorText(apiError(e)) });
 
   // Определения колонок таблицы содержат отображение статусов и кнопки административных действий.
-  // AUDIT: FE-07 — зависимости removeTitle/reviewTitle создаются заново на рендере, поэтому мемоизация колонок малоэффективна.
+  // Колонки используют callbacks мутаций; при добавлении/удалении action handlers проверьте зависимости useMemo, чтобы не замкнуть устаревшие данные.
   const columns: ColumnsType<AdminTitle> = useMemo(() => [
     { title: 'Тайтл', dataIndex: 'name', key: 'name', render: (_: string, item: AdminTitle) => <div className="admin-title-cell">{item.cover_url ? <img src={item.cover_url} alt="" /> : <div className="admin-cover-empty"><BookOutlined /></div>}<div><strong>{item.name}</strong><div className="muted">/{item.slug}</div></div></div> },
     { title: 'Статус', dataIndex: 'status', key: 'status', render: (value: string) => statusOptions.find((x) => x.value === value)?.label ?? value },

@@ -23,7 +23,7 @@ return Application::configure(basePath: dirname(__DIR__))
 // statefulApi включает поддержку cookie-сессии Sanctum для SPA; alias ниже используются в routes/api.php.
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->statefulApi();
-        // AUDIT: SEC-05 — доверие всем прокси безопасно только если входящий трафик проходит через доверенный reverse proxy.
+        // TrustProxies настроен на wildcard: приложение должно быть доступно только через контролируемый reverse proxy/внутреннюю сеть. При прямом публичном доступе следует ограничить список доверенных proxy, чтобы клиент не подменял forwarded headers.
         $middleware->trustProxies(at: '*', headers: Request::HEADER_X_FORWARDED_FOR | Request::HEADER_X_FORWARDED_HOST | Request::HEADER_X_FORWARDED_PORT | Request::HEADER_X_FORWARDED_PROTO);
         $middleware->alias(['admin' => EnsureAdmin::class, 'author' => EnsureAuthor::class]);
     })

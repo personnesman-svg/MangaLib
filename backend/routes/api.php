@@ -24,8 +24,8 @@ use App\Http\Controllers\Api\ChapterPageImageController;
 use App\Http\Controllers\Api\MangaCoverImageController;
 use Illuminate\Support\Facades\Route;
 
-// AUDIT: LEGAL-01 — в SPA/API нет ToS, Privacy, takedown/DMCA-процесса и экспорта/удаления пользовательских данных.
-// AUDIT: SEC-06 — не предусмотрены сброс/смена пароля, управление email, удаление аккаунта, 2FA и журнал действий администратора.
+// Продуктовые/legal-процессы пока не представлены API-маршрутами: ToS/Privacy, takedown, экспорт и удаление данных аккаунта требуют отдельного дизайна.
+// Не добавлены отдельные account-security flows: password reset/change, смена email, self-service account deletion и 2FA. Moderation actions пишутся в Laravel log, но UI audit-журнала нет.
 // Публичная проверка API: не раскрывает сведения о базе или окружении.
 Route::get('/health', HealthController::class);
 Route::post('/age-confirmation', [AgeConfirmationController::class, 'store'])->middleware('throttle:10,1');
@@ -78,7 +78,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/library/bookmarks/{title}', [LibraryController::class, 'addBookmark'])->middleware('throttle:30,1');
     Route::delete('/library/bookmarks/{title}', [LibraryController::class, 'removeBookmark'])->middleware('throttle:30,1');
     Route::post('/reader/progress', [ReaderController::class, 'progress'])->middleware('throttle:30,1');
-    // FIXED: BE-01 — users can edit/delete only their own comments; admin moderation routes are below.
+    // Пользовательские mutation endpoints требуют ownership; отдельные admin routes ниже разрешают модерацию по роли admin.
     Route::post('/titles/{title}/comments', [CommentController::class, 'store'])->middleware('throttle:10,1');
     Route::put('/comments/{comment}', [CommentController::class, 'update'])->middleware('throttle:20,1');
     Route::delete('/comments/{comment}', [CommentController::class, 'destroy'])->middleware('throttle:10,1');

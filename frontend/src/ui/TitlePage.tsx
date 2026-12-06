@@ -26,7 +26,7 @@ export function TitlePage() {
   const [commentsPage, setCommentsPage] = useState(1);
   const lastViewedTitle = useRef<number | null>(null);
   const [form] = Form.useForm();
-  // AUDIT: FE-07 — при любой ошибке (включая 404) экран показывает одно общее сообщение без разбора статуса.
+  // Сейчас ошибки загрузки карточки показываются общим сообщением; отдельные состояния 404/сетевой ошибки можно добавить, если понадобится более точный UX.
   const { data, isLoading, isError, error } = useQuery({ queryKey: ['title', slug], queryFn: () => getTitle(slug) });
   const ageConfirmationRequired = axios.isAxiosError(error) && error.response?.data?.code === 'age_confirmation_required';
   const confirmAge = useMutation({

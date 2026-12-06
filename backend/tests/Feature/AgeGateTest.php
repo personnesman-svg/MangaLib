@@ -64,7 +64,7 @@ class AgeGateTest extends TestCase
     public function test_age_confirmation_is_stateful_and_unlocks_title_reader_and_page_image(): void
     {
         config([
-            'app.key' => 'base64:' . base64_encode(str_repeat('adult-test-key-', 3)),
+            'app.key' => 'base64:' . base64_encode(str_repeat('x', 32)),
             'sanctum.stateful' => ['localhost:5173'],
         ]);
         $headers = [
@@ -105,7 +105,7 @@ class AgeGateTest extends TestCase
     public function test_age_confirmation_requires_explicit_true_value(): void
     {
         config([
-            'app.key' => 'base64:' . base64_encode(str_repeat('adult-test-key-', 3)),
+            'app.key' => 'base64:' . base64_encode(str_repeat('x', 32)),
             'sanctum.stateful' => ['localhost:5173'],
         ]);
 

@@ -13,7 +13,7 @@ class AuthSecurityTest extends TestCase
     public function test_public_registration_cannot_assign_privileged_role(): void
     {
         config([
-            'app.key' => 'base64:' . base64_encode(str_repeat('mangalib-test-key-', 2)),
+            'app.key' => 'base64:' . base64_encode(str_repeat('x', 32)),
             'sanctum.stateful' => ['localhost:5173'],
         ]);
 

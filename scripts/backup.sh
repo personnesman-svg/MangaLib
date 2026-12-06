@@ -3,6 +3,7 @@
 # Запускай из корня проекта после настройки .env и работающих контейнеров.
 # FIXED: INF-07 — .env читается как dotenv-данные allowlist-парсером; он никогда не исполняется через source/eval.
 set -Eeuo pipefail
+umask 077
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"

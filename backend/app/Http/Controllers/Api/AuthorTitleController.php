@@ -92,7 +92,7 @@ class AuthorTitleController extends Controller
         unset($data['genres']);
 
         if (array_key_exists('slug', $data) && $data['slug']) {
-            // AUDIT: BE-04 — изменение slug уже опубликованного тайтла не создаёт историю URL или redirect.
+            // Изменение slug меняет публичный URL; отдельная история redirect здесь пока не ведётся, поэтому при правке slug учитывайте внешние ссылки.
             $normalizedSlug = Str::slug($data['slug']);
             abort_if(
                 $normalizedSlug === '' || MangaTitle::where('slug', $normalizedSlug)->where('id', '<>', $title->id)->exists(),
@@ -104,7 +104,7 @@ class AuthorTitleController extends Controller
             unset($data['slug']);
         }
 
-        // AUDIT: BE-04 — любое редактирование автора снимает тайтл с публикации и возвращает его на модерацию.
+        // Даже metadata-only правка снимает авторский тайтл с публикации: публичная версия возвращается только после повторного одобрения администратором.
         // Every author edit returns the item to moderation. An already published item is hidden until the admin re-approves it.
         $data['is_published'] = false;
         $data['review_status'] = 'pending';
@@ -163,7 +163,7 @@ class AuthorTitleController extends Controller
     /**
      * Проверяет поля формы автора и ограничения для метаданных, жанров и изображения обложки.
      */
-    // AUDIT: BE-11 — валидация, синхронизация жанров и генерация slug дублируются в AdminTitleController.
+    // Похожие правила существуют в AdminTitleController; при дальнейшем рефакторинге не потеряйте разницу между авторским ownership и административным доступом.
     private function validateTitle(Request $request, ?int $id = null): array
     {
         return $request->validate([
@@ -190,7 +190,7 @@ class AuthorTitleController extends Controller
     /**
      * Создаёт недостающие жанры и связывает выбранные жанры с текущим тайтлом.
      */
-    // AUDIT: BE-12 — авторские названия жанров создаются в общем справочнике через firstOrCreate без отдельной модерации/whitelist.
+    // Автор может добавить новый жанр в общий справочник через firstOrCreate; отдельной модерации/whitelist жанров в этой версии нет.
     private function syncGenres(MangaTitle $title, array $names): void
     {
         $ids = [];
@@ -206,7 +206,7 @@ class AuthorTitleController extends Controller
     /**
      * Подбирает свободный slug для нового тайтла; финальная уникальность дополнительно ограничивается индексом БД.
      */
-    // AUDIT: BE-05 — проверка доступности slug до INSERT подвержена гонке между параллельными запросами.
+    // Предварительная проверка slug не закрывает конкурентную гонку: окончательно уникальность обеспечивает индекс БД.
     private function uniqueSlug(string $value): string
     {
         $base = Str::slug($value);

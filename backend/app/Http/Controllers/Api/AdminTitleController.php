@@ -209,7 +209,7 @@ class AdminTitleController extends Controller
     /**
      * Проверяет ввод тайтла. При редактировании текущий id исключается из проверки уникальности slug.
      */
-    // AUDIT: BE-11 — эта логика повторяет AuthorTitleController; при рефакторинге важно сохранить различия прав доступа.
+    // Правила валидации полей близки к AuthorTitleController; при изменениях сохраняйте одинаковые ограничения данных, но не смешивайте admin и owner authorization.
     private function validateTitle(Request $request, ?int $id = null): array
     {
         return $request->validate([
@@ -252,7 +252,7 @@ class AdminTitleController extends Controller
     /**
      * Строит свободный URL-slug на основе названия, добавляя числовой суффикс при совпадении.
      */
-    // AUDIT: BE-05 — цикл проверки slug до сохранения допускает гонку; уникальный индекс БД может вернуть QueryException.
+    // Проверка slug упрощает обычный путь, но не закрывает параллельную гонку: уникальный индекс БД остаётся окончательной защитой от дублей.
     private function uniqueSlug(string $value): string
     {
         $base = Str::slug($value);

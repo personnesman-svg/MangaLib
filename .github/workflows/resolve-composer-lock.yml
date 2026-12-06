@@ -6,6 +6,7 @@ on:
       - debug-and-fix
     paths:
       - "backend/composer.json"
+      - "frontend/package.json"
       - ".github/workflows/resolve-composer-lock.yml"
   workflow_dispatch:
 
@@ -13,7 +14,7 @@ permissions:
   contents: write
 
 jobs:
-  resolve-lock:
+  resolve-locks:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout source
@@ -28,20 +29,24 @@ jobs:
           coverage: none
           tools: composer:v2
 
-      - name: Resolve exact dependency versions
+      - name: Resolve exact Composer dependency versions
         working-directory: backend
         run: composer update --no-install --no-scripts --no-interaction --prefer-dist --no-progress
 
-      - name: Validate lock consistency
+      - name: Validate Composer manifest and lock file
         working-directory: backend
         run: composer validate --strict
 
-      - name: Commit generated lock file
+      - name: Refresh npm lock file without changing declared dependency ranges
+        working-directory: frontend
+        run: npm audit fix --package-lock-only --no-fund --no-progress
+
+      - name: Commit generated dependency lock files
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add backend/composer.lock
+          git add backend/composer.lock frontend/package-lock.json
           if ! git diff --cached --quiet; then
-            git commit -m "build(ARCH-01): commit Composer lock file"
+            git commit -m "build(ARCH-01): generate Composer and audited npm lock files"
             git push origin "HEAD:$GITHUB_REF_NAME"
           fi

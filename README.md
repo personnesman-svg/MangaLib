@@ -23,7 +23,7 @@
 ```bash
 cp .env.example .env
 # Создай ключ:
-docker run --rm php:8.3-alpine php -r 'echo "base64:".base64_encode(random_bytes(32)).PHP_EOL;'
+docker run --rm php:8.4-alpine php -r 'echo "base64:".base64_encode(random_bytes(32)).PHP_EOL;'
 # Скопируй вывод в APP_KEY в .env; замени обе пароля БД на сильные уникальные значения.
 ```
 
@@ -49,7 +49,7 @@ docker compose exec backend php artisan manga:admin-create admin@example.com "Si
 7. Для авторской регистрации обычный пользователь открывает меню аккаунта → «Стать автором», отправляет заявку и ждёт решения. Администратор рассматривает её вверху страницы «Админка». После одобрения нужно обновить сессию/войти заново; появится «Кабинет автора».
 8. Автор отправляет тайтлы на модерацию из кабинета. Администратор одобряет тайтл, а главы проверяет через «Главы» и публикует отдельно. Редактирование уже опубликованного авторского тайтла временно снимает его с публикации до повторного одобрения.
 
-Для frontend-разработки с HMR можно запустить `cd frontend && npm install && npm run dev`; Vite проксирует `/api`, `/sanctum` и `/storage` в локальный Docker-сайт на `http://localhost:8080`.
+Для frontend-разработки с HMR можно запустить `cd frontend && npm ci && npm run dev`; Vite проксирует `/api`, `/sanctum` и `/storage` в локальный Docker-сайт на `http://localhost:8080`.
 
 ## Production VPS с доменом и HTTPS
 

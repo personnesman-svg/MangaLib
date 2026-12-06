@@ -1,6 +1,6 @@
 # Основной стек приложения: PHP-FPM backend, MySQL, Nginx и общие Docker volumes для базы/загрузок.
 # Production overlay добавляет Caddy; локальный override публикует Nginx на localhost:8080.
-# AUDIT: INF-04 — production-default для Secure cookie включён; локальный .env.example явно задаёт false для HTTP.
+# FIXED: INF-04 — production по умолчанию использует Secure cookie; локальный .env.example явно задаёт false для HTTP.
 # AUDIT: INF-07 — для backend/nginx пока нет healthcheck и ротации логов; это отдельная эксплуатационная правка.
 services:
   backend:
@@ -43,7 +43,7 @@ services:
     volumes:
       - mysql_data:/var/lib/mysql
     healthcheck:
-      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p$$${MYSQL_ROOT_PASSWORD} --silent"]
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p${MYSQL_ROOT_PASSWORD} --silent"]
       interval: 5s
       timeout: 5s
       retries: 20

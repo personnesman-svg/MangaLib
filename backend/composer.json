@@ -3,7 +3,7 @@
   "name": "personnesman/manga-lib-backend",
   "type": "project",
   "description": "Laravel API backend for MangaLib.",
-  "license": "UNLICENSED",
+  "license": "proprietary",
   "require": {
     "php": "^8.4",
     "laravel/framework": "^12.0",

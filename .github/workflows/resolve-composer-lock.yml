@@ -1,5 +1,9 @@
 name: Resolve Composer Lock
 
+concurrency:
+  group: resolve-locks-${{ github.ref }}
+  cancel-in-progress: false
+
 on:
   push:
     branches:
@@ -70,7 +74,19 @@ jobs:
           git add backend/composer.lock frontend/package-lock.json
           if ! git diff --cached --quiet; then
             git commit -m "build(ARCH-01): generate Composer and audited npm lock files"
-            git push origin "HEAD:debug-and-fix"
+
+            # A normal commit may land while Composer resolves packages. Rebase the
+            # generated lock commit on the newest branch state before pushing.
+            for attempt in 1 2 3; do
+              git fetch origin debug-and-fix
+              git rebase origin/debug-and-fix
+              if git push origin "HEAD:debug-and-fix"; then
+                exit 0
+              fi
+              echo "Push attempt $attempt lost a concurrent update; retrying after fetch/rebase."
+            done
+            echo "Could not push generated lock files after three attempts." >&2
+            exit 1
           fi
 
       - name: Install Composer dependencies from lock

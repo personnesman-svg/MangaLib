@@ -10,6 +10,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\AuthorApplication;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 /** Контроллер заявки пользователя на роль автора. */
 class AuthorApplicationController extends Controller
@@ -30,8 +31,12 @@ class AuthorApplicationController extends Controller
      */
     public function store(Request $request)
     {
-        abort_if($request->user()->role !== 'user', 403, 'Only regular accounts can apply to become an author.');
-        abort_if($request->user()->authorApplications()->where('status', 'pending')->exists(), 409, 'У тебя уже есть заявка на рассмотрении.');
+        // Сначала проверяем роль, чтобы сохранить 403 для аккаунтов без права подачи заявки даже при ошибочных полях формы.
+        abort_if(
+            $request->user()->role !== 'user',
+            403,
+            'Подать заявку может только обычный пользователь.',
+        );
 
         $data = $request->validate([
             'pen_name' => ['required', 'string', 'min:2', 'max:120'],
@@ -41,10 +46,32 @@ class AuthorApplicationController extends Controller
             'motivation' => ['required', 'string', 'min:30', 'max:5000'],
         ]);
 
-        $application = $request->user()->authorApplications()->create([
-            ...$data,
-            'status' => 'pending',
-        ]);
+        $user = $request->user();
+
+        $application = DB::transaction(function () use ($user, $data) {
+            // Блокировка родительской строки сериализует две одновременные заявки одного пользователя.
+            // Проверка pending без этой блокировки могла бы пройти сразу в двух параллельных транзакциях.
+            $lockedUser = $user->newQuery()
+                ->whereKey($user->getKey())
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            abort_if(
+                $lockedUser->role !== 'user',
+                403,
+                'Подать заявку может только обычный пользователь.',
+            );
+            abort_if(
+                $lockedUser->authorApplications()->where('status', 'pending')->exists(),
+                409,
+                'У тебя уже есть заявка на рассмотрении.',
+            );
+
+            return $lockedUser->authorApplications()->create([
+                ...$data,
+                'status' => 'pending',
+            ]);
+        });
 
         return response()->json(['data' => $this->applicationData($application)], 201);
     }

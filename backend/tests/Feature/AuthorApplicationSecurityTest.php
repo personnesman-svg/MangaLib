@@ -44,4 +44,25 @@ class AuthorApplicationSecurityTest extends TestCase
             ->assertCreated()
             ->assertJsonPath('data.portfolio_url', 'https://example.test/portfolio');
     }
+    public function test_user_cannot_create_a_second_pending_author_application(): void
+    {
+        $user = User::factory()->create();
+        $user->forceFill(['role' => 'user'])->save();
+        $user->authorApplications()->create([
+            'pen_name' => 'First Author',
+            'motivation' => 'I want to publish my work and share my stories with readers.',
+            'status' => 'pending',
+        ]);
+
+        $this->actingAs($user)
+            ->postJson('/api/auth/author-application', [
+                'pen_name' => 'Second Author',
+                'motivation' => 'I want to publish another story and share it with readers.',
+            ])
+            ->assertStatus(409)
+            ->assertJsonPath('message', 'У тебя уже есть заявка на рассмотрении.');
+
+        $this->assertDatabaseCount('author_applications', 1);
+    }
+
 }

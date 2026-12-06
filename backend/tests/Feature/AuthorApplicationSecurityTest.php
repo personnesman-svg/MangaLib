@@ -13,6 +13,8 @@ class AuthorApplicationSecurityTest extends TestCase
     public function test_portfolio_url_rejects_non_http_schemes(): void
     {
         $user = User::factory()->create();
+        $user->forceFill(['role' => 'user'])->save();
+        $this->assertSame('user', $user->fresh()->role);
 
         $this->actingAs($user)
             ->postJson('/api/auth/author-application', [

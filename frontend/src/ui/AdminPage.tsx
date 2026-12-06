@@ -4,7 +4,7 @@
  */
 import { useMemo, useRef, useState } from 'react';
 // AUDIT: FE-03 — используется статический message API antd; в React 19/antd v5 совместимость и контекст темы требуют проверки в браузере.
-import { Alert, Button, Checkbox, Form, Input, InputNumber, Modal, Popconfirm, Select, Space, Table, Tag, Typography, Upload, message } from 'antd';
+import { Alert, Button, Checkbox, Form, Input, InputNumber, Modal, Popconfirm, Select, Space, Table, Tag, Typography, Upload, Progress, message } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import type { UploadProps } from 'antd';
 import { PlusOutlined, UploadOutlined, EditOutlined, DeleteOutlined, BookOutlined, CheckOutlined, CloseOutlined } from '@ant-design/icons';
@@ -43,11 +43,37 @@ export function AdminPage() {
   const [cover, setCover] = useState<File | null>(null);
   const [pages, setPages] = useState<(File & { uid: string })[]>([]);
   const pageFileIds = useRef(new Set<string>());
+  const ignoredPageFileIds = useRef(new Set<string>());
+  const [uploadPercent, setUploadPercent] = useState(0);
   const [form] = Form.useForm();
   const [chapterForm] = Form.useForm();
   const [errorText, setErrorText] = useState('');
   const uploadProps: UploadProps = { beforeUpload: (file) => { setCover(file); return false; }, maxCount: 1, accept: 'image/jpeg,image/png,image/webp,image/avif', onRemove: () => { setCover(null); return true; } };
-  const pageUploadProps: UploadProps = { multiple: true, beforeUpload: (file) => { if (!pageFileIds.current.has(file.uid) && pageFileIds.current.size >= 30) { message.error('За одну загрузку можно выбрать не более 30 страниц. Загрузи их несколькими партиями.'); return Upload.LIST_IGNORE; } pageFileIds.current.add(file.uid); setPages((old) => old.some((item) => item.uid === file.uid) ? old : [...old, file]); return false; }, accept: 'image/jpeg,image/png,image/webp,image/avif', onRemove: (file) => { pageFileIds.current.delete(file.uid); setPages((old) => old.filter((item) => item.uid !== file.uid)); return true; } };
+  const pageUploadProps: UploadProps = {
+    multiple: true,
+    beforeUpload: (file, fileList) => {
+      if (ignoredPageFileIds.current.has(file.uid)) return Upload.LIST_IGNORE;
+      // Обрабатываем весь native FileList один раз — порядок выбора сохраняется для каждого пакета.
+      if (file.uid === fileList[0]?.uid) {
+        const batch = fileList.filter((item) => !pageFileIds.current.has(item.uid));
+        if (pageFileIds.current.size + batch.length > 30) {
+          batch.forEach((item) => ignoredPageFileIds.current.add(item.uid));
+          message.error('За одну загрузку можно выбрать не более 30 страниц. Загрузи их несколькими партиями.');
+          return Upload.LIST_IGNORE;
+        }
+        batch.forEach((item) => pageFileIds.current.add(item.uid));
+        setPages((old) => [...old, ...batch]);
+      }
+      return false;
+    },
+    accept: 'image/jpeg,image/png,image/webp,image/avif',
+    onRemove: (file) => {
+      pageFileIds.current.delete(file.uid);
+      ignoredPageFileIds.current.delete(file.uid);
+      setPages((old) => old.filter((item) => item.uid !== file.uid));
+      return true;
+    },
+  };
 
   // Из формы собирается multipart/form-data: так вместе с полями можно передать файл обложки.
   const saveTitle = useMutation({ mutationFn: async (values: Record<string, unknown>) => {
@@ -60,9 +86,14 @@ export function AdminPage() {
       else if (value !== undefined) body.append(key, value === null ? '' : String(value));
     });
     if (cover) body.append('cover', cover);
-    if (editing) await api.post(`/admin/titles/${editing.id}`, body);
-    else await api.post('/admin/titles', body);
-  }, onSuccess: async () => { message.success(editing ? 'Тайтл обновлён.' : 'Тайтл создан.'); setTitleModal(false); setEditing(null); setCover(null); form.resetFields(); await Promise.all([client.invalidateQueries({ queryKey: ['admin-titles'] }), client.invalidateQueries({ queryKey: ['titles'] }), client.invalidateQueries({ queryKey: ['genres'] }), client.invalidateQueries({ queryKey: ['library'] }), ...(editing ? [client.invalidateQueries({ queryKey: ['title', editing.slug] })] : [])]); }, onError: (e) => setErrorText(apiError(e)) });
+    setUploadPercent(0);
+    const uploadConfig = {
+      timeout: 15 * 60 * 1000,
+      onUploadProgress: (event: ProgressEvent) => { if (event.total) setUploadPercent(Math.round((event.loaded / event.total) * 100)); },
+    };
+    if (editing) await api.post('/admin/titles/' + editing.id, body, uploadConfig);
+    else await api.post('/admin/titles', body, uploadConfig);
+  }, onSuccess: async () => { message.success(editing ? 'Тайтл обновлён.' : 'Тайтл создан.'); setTitleModal(false); setEditing(null); setCover(null); setUploadPercent(0); form.resetFields(); await Promise.all([client.invalidateQueries({ queryKey: ['admin-titles'] }), client.invalidateQueries({ queryKey: ['titles'] }), client.invalidateQueries({ queryKey: ['genres'] }), client.invalidateQueries({ queryKey: ['library'] }), ...(editing ? [client.invalidateQueries({ queryKey: ['title', editing.slug] })] : [])]); }, onError: (e) => setErrorText(apiError(e)) });
   const removeTitle = useMutation({ mutationFn: (id: number) => api.delete(`/admin/titles/${id}`), onSuccess: async () => { message.success('Тайтл удалён.'); await Promise.all([client.invalidateQueries({ queryKey: ['admin-titles'] }), client.invalidateQueries({ queryKey: ['titles'] }), client.invalidateQueries({ queryKey: ['genres'] }), client.invalidateQueries({ queryKey: ['library'] })]); }, onError: (e) => message.error(apiError(e)) });
   const reviewTitle = useMutation({
     mutationFn: async (input: { title: AdminTitle; status: 'approved' | 'rejected'; review_note?: string }) => api.post(`/admin/titles/${input.title.id}/review`, { status: input.status, review_note: input.review_note }),
@@ -78,8 +109,12 @@ export function AdminPage() {
     if (!chapterModal) return;
     const body = new FormData(); body.append('number', String(values.number)); if (values.name) body.append('name', values.name); body.append('is_published', values.is_published && pages.length > 0 ? '1' : '0');
     pages.forEach((file) => body.append('pages[]', file));
-    await api.post(`/admin/titles/${chapterModal.id}/chapters`, body);
-  }, onSuccess: async () => { message.success('Глава добавлена.'); const titleId = chapterModal?.id; const titleSlug = chapterModal?.slug; setChapterModal(null); setPages([]); pageFileIds.current.clear(); chapterForm.resetFields(); await Promise.all([client.invalidateQueries({ queryKey: ['admin-titles'] }), client.invalidateQueries({ queryKey: ['titles'] }), ...(titleId ? [client.invalidateQueries({ queryKey: ['admin-chapters', titleId] })] : []), ...(titleSlug ? [client.invalidateQueries({ queryKey: ['title', titleSlug] })] : [])]); }, onError: (e) => setErrorText(apiError(e)) });
+    setUploadPercent(0);
+    await api.post('/admin/titles/' + chapterModal.id + '/chapters', body, {
+      timeout: 15 * 60 * 1000,
+      onUploadProgress: (event) => { if (event.total) setUploadPercent(Math.round((event.loaded / event.total) * 100)); },
+    });
+  }, onSuccess: async () => { message.success('Глава добавлена.'); const titleId = chapterModal?.id; const titleSlug = chapterModal?.slug; setChapterModal(null); setPages([]); pageFileIds.current.clear(); ignoredPageFileIds.current.clear(); setUploadPercent(0); chapterForm.resetFields(); await Promise.all([client.invalidateQueries({ queryKey: ['admin-titles'] }), client.invalidateQueries({ queryKey: ['titles'] }), ...(titleId ? [client.invalidateQueries({ queryKey: ['admin-chapters', titleId] })] : []), ...(titleSlug ? [client.invalidateQueries({ queryKey: ['title', titleSlug] })] : [])]); }, onError: (e) => setErrorText(apiError(e)) });
 
   // Определения колонок таблицы содержат отображение статусов и кнопки административных действий.
   // AUDIT: FE-07 — зависимости removeTitle/reviewTitle создаются заново на рендере, поэтому мемоизация колонок малоэффективна.
@@ -105,7 +140,7 @@ export function AdminPage() {
     {isError && <Alert type="error" showIcon message="Не удалось загрузить админку" description={apiError(error)} />}
     <Table rowKey="id" loading={isLoading} columns={columns} dataSource={data?.data ?? []} scroll={{ x: 850 }} pagination={{ pageSize: 20 }} locale={{ emptyText: 'Тайтлов пока нет. Добавь первый.' }} />
 
-    <ChapterManager title={chapterManager} authorSubmitted={chapterManager?.owner_user_id !== null && chapterManager?.owner_user_id !== undefined} onClose={() => setChapterManager(null)} onAddChapter={(title) => { setChapterManager(null); setErrorText(''); setPages([]); pageFileIds.current.clear(); setChapterModal(title as AdminTitle); }} />
+    <ChapterManager title={chapterManager} authorSubmitted={chapterManager?.owner_user_id !== null && chapterManager?.owner_user_id !== undefined} onClose={() => setChapterManager(null)} onAddChapter={(title) => { setChapterManager(null); setErrorText(''); setPages([]); pageFileIds.current.clear(); ignoredPageFileIds.current.clear(); setUploadPercent(0); setChapterModal(title as AdminTitle); }} />
 
     <Modal title={editing ? 'Редактировать тайтл' : 'Новый тайтл'} open={titleModal} onCancel={() => setTitleModal(false)} onOk={() => form.submit()} confirmLoading={saveTitle.isPending} okText={editing ? 'Сохранить' : 'Создать'} cancelText="Отмена" destroyOnHidden width={720}>
       {errorText && <Alert type="error" message={errorText} showIcon className="modal-alert" />}
@@ -127,7 +162,7 @@ export function AdminPage() {
         <Form.Item name="description" label="Описание"><Input.TextArea rows={4} maxLength={30000} showCount /></Form.Item>
         <Form.Item name="status" label="Статус" rules={[{ required: true }]}><Select options={statusOptions} /></Form.Item>
         <Form.Item name="genres" label="Жанры"><Select mode="tags" tokenSeparators={[',']} placeholder="Введи жанр и нажми Enter" /></Form.Item>
-        <Form.Item label="Обложка"><Upload {...uploadProps} listType="picture" maxCount={1}><Button icon={<UploadOutlined />}>Выбрать изображение</Button></Upload><Typography.Text type="secondary">JPG, PNG, WebP или AVIF, до 15 МБ.</Typography.Text></Form.Item>
+        <Form.Item label="Обложка"><Upload {...uploadProps} listType="picture" maxCount={1}><Button icon={<UploadOutlined />}>Выбрать изображение</Button></Upload>{saveTitle.isPending && cover && <Progress percent={uploadPercent} status={uploadPercent === 100 ? 'active' : 'normal'} />}<Typography.Text type="secondary">JPG, PNG, WebP или AVIF, до 15 МБ.</Typography.Text></Form.Item>
         <Form.Item name="is_published" valuePropName="checked"><Checkbox>Опубликовать тайтл</Checkbox></Form.Item>
       </Form>
     </Modal>
@@ -137,7 +172,12 @@ export function AdminPage() {
       <Form form={chapterForm} layout="vertical" onFinish={(values) => saveChapter.mutate(values)}>
         <Form.Item name="number" label="Номер главы" rules={[{ required: true }]}><Input type="number" min={0} step="0.001" /></Form.Item>
         <Form.Item name="name" label="Название главы"><Input /></Form.Item>
-        <Form.Item label="Страницы (выбери в нужном порядке)"><Upload {...pageUploadProps} listType="text"><Button icon={<UploadOutlined />}>Добавить страницы</Button></Upload><Typography.Text type="secondary">До 30 изображений за загрузку; большие главы загружай несколькими партиями. Если опубликовать без страниц, глава останется черновиком.</Typography.Text></Form.Item>
+        <Form.Item label="Страницы (выбери в нужном порядке)">
+          <Upload {...pageUploadProps} listType="text"><Button icon={<UploadOutlined />}>Добавить страницы</Button></Upload>
+          {pages.length > 0 && <div className="ordered-page-preview"><Typography.Text strong>Порядок отправки ({pages.length})</Typography.Text><ol>{pages.map((file, index) => <li key={file.uid}>{index + 1}. {file.name}</li>)}</ol></div>}
+          {saveChapter.isPending && <Progress percent={uploadPercent} status={uploadPercent === 100 ? 'active' : 'normal'} />}
+          <Typography.Text type="secondary">До 30 изображений за загрузку; большие главы загружай несколькими партиями. Если опубликовать без страниц, глава останется черновиком.</Typography.Text>
+        </Form.Item>
         <Form.Item name="is_published" valuePropName="checked"><Checkbox>Опубликовать после загрузки страниц</Checkbox></Form.Item>
       </Form>
     </Modal>

@@ -87,6 +87,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/comments', [AdminCommentController::class, 'index'])->middleware('throttle:60,1');
         Route::put('/comments/{comment}', [AdminCommentController::class, 'update'])->middleware('throttle:30,1');
         Route::delete('/comments/{comment}', [AdminCommentController::class, 'destroy'])->middleware('throttle:20,1');
+        Route::get('/moderation/chapters', [AdminChapterController::class, 'moderationQueue']);
         Route::get('/author-applications', [AdminAuthorApplicationController::class, 'index']);
         Route::post('/author-applications/{application}/review', [AdminAuthorApplicationController::class, 'review'])->middleware('throttle:20,1');
         Route::post('/titles/{title}/review', [AdminTitleController::class, 'review'])->middleware('throttle:20,1');

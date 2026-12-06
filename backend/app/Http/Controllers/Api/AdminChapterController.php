@@ -22,6 +22,59 @@ class AdminChapterController extends Controller
     {
     }
 
+    /**
+     * Возвращает общую очередь глав авторов: только неопубликованные главы с загруженными страницами.
+     * Пагинация и поиск выполняются в базе, а не на клиенте.
+     */
+    public function moderationQueue(Request $request)
+    {
+        $query = MangaChapter::query()
+            ->where('is_published', false)
+            ->whereHas('pages')
+            ->whereHas('title', fn ($title) => $title->whereNotNull('owner_user_id'))
+            ->with(['title:id,slug,name,owner_user_id', 'title.owner:id,name,email'])
+            ->withCount('pages')
+            ->orderByDesc('created_at')
+            ->orderByDesc('id');
+
+        $search = $request->string('search')->trim()->toString();
+        if ($search !== '') {
+            $like = '%' . addcslashes($search, '%_\\\\') . '%';
+            $query->where(function ($builder) use ($like) {
+                $builder->where('name', 'like', $like)
+                    ->orWhere('number', 'like', $like)
+                    ->orWhereHas('title', function ($title) use ($like) {
+                        $title->where('name', 'like', $like)
+                            ->orWhereHas('owner', fn ($owner) => $owner
+                                ->where('name', 'like', $like)
+                                ->orWhere('email', 'like', $like));
+                    });
+            });
+        }
+
+        $chapters = $query->paginate(30)->through(fn (MangaChapter $chapter) => [
+            'id' => $chapter->id,
+            'number' => $chapter->display_number,
+            'name' => $chapter->name,
+            'created_at' => $chapter->created_at?->toISOString(),
+            'updated_at' => $chapter->updated_at?->toISOString(),
+            'pages_count' => $chapter->pages_count,
+            'title' => [
+                'id' => $chapter->title->id,
+                'slug' => $chapter->title->slug,
+                'name' => $chapter->title->name,
+                'owner_user_id' => $chapter->title->owner_user_id,
+            ],
+            'owner' => $chapter->title->owner ? [
+                'id' => $chapter->title->owner->id,
+                'name' => $chapter->title->owner->name,
+                'email' => $chapter->title->owner->email,
+            ] : null,
+        ]);
+
+        return response()->json($chapters);
+    }
+
     public function index(MangaTitle $title)
     {
         $chapters = $title->chapters()->withCount('pages')->orderByDesc('number')->get()->map(fn (MangaChapter $chapter) => [

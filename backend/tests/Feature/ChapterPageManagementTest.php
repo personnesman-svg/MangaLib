@@ -201,6 +201,70 @@ class ChapterPageManagementTest extends TestCase
         Storage::disk('public')->assertExists($page->fresh()->image_path);
     }
 
+    public function test_admin_moderation_queue_lists_only_unpublished_author_chapters_with_pages(): void
+    {
+        $this->chapter->update(['is_published' => false]);
+        $this->makePage(1);
+
+        $draftWithoutPages = MangaChapter::create([
+            'manga_title_id' => $this->title->id,
+            'number' => 2,
+            'is_published' => false,
+        ]);
+
+        $published = MangaChapter::create([
+            'manga_title_id' => $this->title->id,
+            'number' => 3,
+            'is_published' => true,
+            'published_at' => now(),
+        ]);
+        ChapterPage::create([
+            'manga_chapter_id' => $published->id,
+            'page_number' => 1,
+            'image_path' => "chapters/{$published->id}/page.webp",
+        ]);
+
+        $adminOwnedTitle = MangaTitle::create([
+            'slug' => 'admin-owned',
+            'name' => 'Admin Owned',
+            'status' => 'ongoing',
+            'is_published' => false,
+            'age_rating' => 'all',
+            'view_count' => 0,
+        ]);
+        $adminDraft = MangaChapter::create([
+            'manga_title_id' => $adminOwnedTitle->id,
+            'number' => 1,
+            'is_published' => false,
+        ]);
+        ChapterPage::create([
+            'manga_chapter_id' => $adminDraft->id,
+            'page_number' => 1,
+            'image_path' => "chapters/{$adminDraft->id}/page.webp",
+        ]);
+
+        $admin = User::factory()->create();
+        $admin->forceFill(['role' => 'admin'])->save();
+
+        $this->actingAs($admin)
+            ->getJson('/api/admin/moderation/chapters?search=Page')
+            ->assertOk()
+            ->assertJsonPath('total', 1)
+            ->assertJsonPath('data.0.id', $this->chapter->id)
+            ->assertJsonPath('data.0.title.owner_user_id', $this->author->id)
+            ->assertJsonPath('data.0.owner.email', $this->author->email)
+            ->assertJsonPath('data.0.pages_count', 1);
+
+        $this->assertDatabaseHas('manga_chapters', ['id' => $draftWithoutPages->id]);
+    }
+
+    public function test_non_admin_cannot_access_chapter_moderation_queue(): void
+    {
+        $this->actingAs($this->author)
+            ->getJson('/api/admin/moderation/chapters')
+            ->assertForbidden();
+    }
+
     private function makePage(int $number): ChapterPage
     {
         $path = "chapters/{$this->chapter->id}/page-{$number}.jpg";

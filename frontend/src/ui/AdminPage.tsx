@@ -12,6 +12,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import axios from 'axios';
 import type { AxiosProgressEvent } from 'axios';
 import { ChapterManager } from './ChapterManager';
+import { AdminChapterQueuePanel, type PendingChapterTitle } from './AdminChapterQueuePanel';
 import { AuthorApplicationsPanel } from './AuthorApplicationsPanel';
 import { AdminCommentsPanel } from './AdminCommentsPanel';
 import { api, type MangaTitle, type Paginated } from '../api/client';
@@ -45,8 +46,8 @@ export function AdminPage() {
     })).data,
   });
   const [titleModal, setTitleModal] = useState(false);
-  const [chapterModal, setChapterModal] = useState<AdminTitle | null>(null);
-  const [chapterManager, setChapterManager] = useState<AdminTitle | null>(null);
+  const [chapterModal, setChapterModal] = useState<PendingChapterTitle | null>(null);
+  const [chapterManager, setChapterManager] = useState<PendingChapterTitle | null>(null);
   const [editing, setEditing] = useState<AdminTitle | null>(null);
   const [reviewing, setReviewing] = useState<AdminTitle | null>(null);
   const [reviewNote, setReviewNote] = useState('');
@@ -146,6 +147,7 @@ export function AdminPage() {
   return <div className="page-stack">
     <AuthorApplicationsPanel />
     <AdminCommentsPanel />
+    <AdminChapterQueuePanel onOpen={setChapterManager} />
     <div className="section-heading"><div><Typography.Title>Управление каталогом</Typography.Title><Typography.Text type="secondary">Создавай тайтлы и загружай главы. Никаких автоматических демо-записей.</Typography.Text></div><Button type="primary" icon={<PlusOutlined />} onClick={() => { setEditing(null); setCover(null); form.resetFields(); form.setFieldsValue({ status: 'ongoing', content_type: 'manga', age_rating: '16+', is_colored: false, is_published: false, alternative_names: [], genres: [] }); setErrorText(''); setTitleModal(true); }}>Добавить тайтл</Button></div>
     <div className="admin-table-toolbar">
       <Input.Search
@@ -175,7 +177,7 @@ export function AdminPage() {
       locale={{ emptyText: adminSearch ? 'По запросу ничего не найдено.' : 'Тайтлов пока нет. Добавь первый.' }}
     />
 
-    <ChapterManager title={chapterManager} authorSubmitted={chapterManager?.owner_user_id !== null && chapterManager?.owner_user_id !== undefined} onClose={() => setChapterManager(null)} onAddChapter={(title) => { setChapterManager(null); setErrorText(''); setPages([]); pageFileIds.current.clear(); ignoredPageFileIds.current.clear(); setUploadPercent(0); setChapterModal(title as AdminTitle); }} />
+    <ChapterManager title={chapterManager} authorSubmitted={chapterManager?.owner_user_id !== null && chapterManager?.owner_user_id !== undefined} onClose={() => setChapterManager(null)} onAddChapter={(title) => { const ownerUserId = chapterManager?.owner_user_id ?? null; setChapterManager(null); setErrorText(''); setPages([]); pageFileIds.current.clear(); ignoredPageFileIds.current.clear(); setUploadPercent(0); setChapterModal({ ...title, owner_user_id: ownerUserId }); }} />
 
     <Modal title={editing ? 'Редактировать тайтл' : 'Новый тайтл'} open={titleModal} onCancel={() => setTitleModal(false)} onOk={() => form.submit()} confirmLoading={saveTitle.isPending} okText={editing ? 'Сохранить' : 'Создать'} cancelText="Отмена" destroyOnHidden width={720}>
       {errorText && <Alert type="error" message={errorText} showIcon className="modal-alert" />}

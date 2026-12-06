@@ -1,0 +1,40 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class AuthorApplicationSecurityTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_portfolio_url_rejects_non_http_schemes(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)
+            ->postJson('/api/auth/author-application', [
+                'pen_name' => 'Safe Author',
+                'portfolio_url' => 'javascript:alert(1)',
+                'motivation' => 'I want to publish my work and share my stories with readers.',
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('portfolio_url');
+    }
+
+    public function test_portfolio_url_accepts_https(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)
+            ->postJson('/api/auth/author-application', [
+                'pen_name' => 'Safe Author',
+                'portfolio_url' => 'https://example.test/portfolio',
+                'motivation' => 'I want to publish my work and share my stories with readers.',
+            ])
+            ->assertCreated()
+            ->assertJsonPath('data.portfolio_url', 'https://example.test/portfolio');
+    }
+}

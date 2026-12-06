@@ -35,8 +35,8 @@ class AuthorApplicationController extends Controller
 
         $data = $request->validate([
             'pen_name' => ['required', 'string', 'min:2', 'max:120'],
-            // AUDIT: SEC-04 — правило url в текущем виде не задаёт явный allowlist схем http/https.
-            'portfolio_url' => ['nullable', 'url', 'max:2048'],
+            // Только веб-ссылки: не допускаем javascript:, data: и другие схемы в ссылке админской панели.
+            'portfolio_url' => ['nullable', 'url:http,https', 'max:2048'],
             'social_links' => ['nullable', 'string', 'max:4000'],
             'motivation' => ['required', 'string', 'min:30', 'max:5000'],
         ]);

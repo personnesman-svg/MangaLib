@@ -56,6 +56,12 @@ jobs:
         working-directory: backend
         run: php artisan test
 
+      - name: List registered API routes
+        working-directory: backend
+        run: |
+          php artisan route:list --path=api
+          php artisan route:list --path=api --json > /tmp/api-routes.json
+          php -r '$routes = json_decode(file_get_contents("/tmp/api-routes.json"), true, flags: JSON_THROW_ON_ERROR); echo "Registered API routes: ".count($routes).PHP_EOL;'
       - name: Verify all migrations on MySQL 8.4
         working-directory: backend
         env:

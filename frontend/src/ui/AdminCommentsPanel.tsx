@@ -1,3 +1,8 @@
+/**
+ * Административная панель модерации комментариев: фильтры, серверная пагинация,
+ * hide/show, редактирование и физическое удаление. Запросы используют только
+ * /admin/comments API; после mutation инвалидируется админский и публичный cache.
+ */
 import { useState } from 'react';
 import { App, Alert, Button, Input, InputNumber, Modal, Popconfirm, Select, Space, Table, Tag, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';

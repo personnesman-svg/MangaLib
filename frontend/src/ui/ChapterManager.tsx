@@ -1,6 +1,9 @@
 /**
  * Универсальное окно управления главами и страницами для админки и кабинета автора.
- * Нативный порядок выбора файлов сохраняется до отправки; page_number назначается сервером.
+ * basePath выбирает namespace API и cache keys; сервер всё равно проверяет роль и владение.
+ * Компонент покрывает создание глав, пакетную загрузку, публикацию (admin), reorder,
+ * замену/удаление страниц и preview. Нумерацию и файловую консистентность обеспечивает backend.
+ * Native FileList сохраняется в исходном порядке; отображаемый preview показывает именно этот порядок.
  */
 import { useRef, useState } from 'react';
 import { App, Alert, Button, Empty, Modal, Popconfirm, Progress, Space, Spin, Tag, Typography, Upload } from 'antd';
@@ -71,6 +74,7 @@ export function ChapterManager({
     queryFn: async () => (await api.get<{ data: ChapterPageItem[] }>(routeBase + '/chapters/' + pageTarget!.id + '/pages')).data.data,
   });
 
+  // После любой операции обновляем взаимосвязанные списки, каталог, детали тайтла и открытый список страниц.
   const refresh = async () => {
     await Promise.all([
       client.invalidateQueries({ queryKey: [basePath + '-chapters', title?.id] }),
@@ -132,6 +136,7 @@ export function ChapterManager({
     onError: (error: unknown) => setErrorText(requestError(error, 'Не удалось загрузить изображения.')),
   });
 
+  // Ant Design вызывает beforeUpload для каждого файла, но fileList содержит весь batch; обработка по первому uid добавляет batch только один раз.
   const uploadProps: UploadProps = {
     multiple: true,
     beforeUpload: (file, fileList) => {
@@ -159,6 +164,7 @@ export function ChapterManager({
     accept: 'image/jpeg,image/png,image/webp,image/avif',
   };
 
+  // Отправляем ID в визуальном порядке, а не просим сервер доверять client page_number: backend сверит полный набор и перенумерует его.
   const reorderMutation = useMutation({
     mutationFn: async (ordered: ChapterPageItem[]) => {
       if (!pageTarget) return;

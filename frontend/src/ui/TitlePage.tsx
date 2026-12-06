@@ -127,7 +127,7 @@ export function TitlePage() {
       </div>
     </div>
     <section><Typography.Title level={2}>Главы</Typography.Title>
-      {/* AUDIT: BE-08 — номер главы показывается напрямую из строкового поля API. */}
+      {/* API возвращает display_number; UI не должен повторно преобразовывать DECIMAL самостоятельно. */}
       {data.chapters.length === 0 ? <Empty description="Главы ещё не добавлены." /> : data.chapters.map((chapter) => <div className="chapter-row" key={chapter.id}><span>Глава {chapter.number}{chapter.name ? ` — ${chapter.name}` : ''}<div className="muted">{chapter.pages_count ?? 0} страниц</div></span><Link to={`/read/${chapter.id}`}>Читать</Link></div>)}
     </section>
     <section className="comments-section"><Typography.Title level={2}>Комментарии</Typography.Title>

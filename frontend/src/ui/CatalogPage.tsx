@@ -120,7 +120,7 @@ export function CatalogPage() {
               </div>
               <div className="manga-card-copy">
                 <strong>{title.name}</strong>
-                {/* AUDIT: BE-08 — строковое значение номера отображается как пришло от API, без нормализации завершающих нулей. */}
+                {/* API уже форматирует DECIMAL-номер главы в строку без незначащих нулей. */}
                 <span>{title.latest_chapter ? `Глава ${title.latest_chapter}` : 'Глав пока нет'}</span>
               </div>
             </Link>

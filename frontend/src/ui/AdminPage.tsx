@@ -53,13 +53,16 @@ export function AdminPage() {
   const [reviewNote, setReviewNote] = useState('');
   const [cover, setCover] = useState<File | null>(null);
   const [pages, setPages] = useState<(File & { uid: string })[]>([]);
+  // uid выбранных файлов предотвращают повторное добавление одного native FileList Ant Design в state.
   const pageFileIds = useRef(new Set<string>());
+  // Отвергнутые по batch limit uid хранятся отдельно, чтобы не появлялись повторно при обработке событий Upload.
   const ignoredPageFileIds = useRef(new Set<string>());
   const [uploadPercent, setUploadPercent] = useState(0);
   const [form] = Form.useForm();
   const [chapterForm] = Form.useForm();
   const [errorText, setErrorText] = useState('');
   const uploadProps: UploadProps = { beforeUpload: (file) => { setCover(file); return false; }, maxCount: 1, accept: 'image/jpeg,image/png,image/webp,image/avif', onRemove: () => { setCover(null); return true; } };
+  // Сборка выполняется по всей native selection batch за один проход: так сохраняется реальный порядок выбора в диалоге файлов.
   const pageUploadProps: UploadProps = {
     multiple: true,
     beforeUpload: (file, fileList) => {
@@ -86,7 +89,8 @@ export function AdminPage() {
     },
   };
 
-  // Из формы собирается multipart/form-data: так вместе с полями можно передать файл обложки.
+  // Массивы кодируются как key[] для Laravel; пустой alternative_names требует отдельного флага, иначе multipart не передаст пустой список.
+  // Обложка добавляется отдельной частью multipart/form-data.
   const saveTitle = useMutation({ mutationFn: async (values: Record<string, unknown>) => {
     const body = new FormData();
     Object.entries(values).forEach(([key, value]) => {
@@ -98,6 +102,7 @@ export function AdminPage() {
     });
     if (cover) body.append('cover', cover);
     setUploadPercent(0);
+    // Обычные API-запросы имеют короткий timeout; загрузка изображения может идти несколько минут и сообщает browser progress.
     const uploadConfig = {
       timeout: 15 * 60 * 1000,
       onUploadProgress: (event: AxiosProgressEvent) => { if (event.total) setUploadPercent(Math.round((event.loaded / event.total) * 100)); },

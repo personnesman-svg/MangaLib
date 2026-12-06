@@ -1,3 +1,8 @@
+/**
+ * Таблица общей очереди глав авторов, ожидающих проверки администратором.
+ * Поиск и пагинация выполняются API; выбор главы делегируется AdminPage,
+ * которая открывает общий ChapterManager для просмотра и публикации.
+ */
 import { useState } from 'react';
 import { Alert, Button, Input, Table, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';

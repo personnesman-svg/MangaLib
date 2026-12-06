@@ -69,13 +69,9 @@ Caddy автоматически выпустит TLS-сертификат дл�
 
 Создать локальную копию MySQL и всех загруженных изображений: `bash scripts/backup.sh`. По умолчанию архив окажется в `backups/`; затем синхронизируй каталог в S3/другой сервер или другое off-site хранилище. Секреты из `.env` не добавляются в архив, сам файл читается как dotenv-данные (не выполняется через shell), а backup-файлы создаются с правами владельца. Скрипт требует, чтобы контейнеры уже были запущены.
 
-Для ежедневной очистки старых orphan-файлов (страниц, которые не имеют записи в `chapter_pages`) включён Artisan scheduler: команда удаляет только файлы старше 24 часов и имеет безопасный `--dry-run`. На VPS добавь cron раз в минуту:
+В Compose работают отдельные сервисы `worker` и `scheduler`: первый обрабатывает очередь Redis, второй постоянно выполняет Laravel Scheduler. Дополнительный host cron для расписания не нужен. Очистка orphan-файлов (страниц без записи в `chapter_pages`) запускается ежедневно в 03:20 и удаляет только файлы старше 24 часов.
 
-```cron
-* * * * * cd /path/to/MangaLib && docker compose -f docker-compose.yml -f docker-compose.prod.yml exec -T backend php artisan schedule:run >> /dev/null 2>&1
-```
-
-Проверить без удаления: `docker compose exec backend php artisan manga:cleanup-orphaned-pages --dry-run`.
+Проверить без удаления: `docker compose exec backend php artisan manga:cleanup-orphaned-pages --dry-run`. Логи фоновых процессов: `docker compose logs -f worker scheduler`.
 
 ## Важные команды
 

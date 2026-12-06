@@ -2,11 +2,7 @@
 # Production overlay добавляет Caddy; локальный override публикует Nginx на localhost:8080.
 # FIXED: INF-04 — production по умолчанию использует Secure cookie; локальный .env.example явно задаёт false для HTTP.
 # FIXED: INF-07 — backend/Nginx healthchecks and bounded json-file logs are configured below.
-services:
-  backend:
-    build:
-      context: ./backend
-    environment:
+x-backend-environment: &backend-environment
       APP_NAME: MangaPlatform
       APP_ENV: ${APP_ENV:-production}
       APP_DEBUG: ${APP_DEBUG:-false}
@@ -27,9 +23,15 @@ services:
       REDIS_CACHE_DB: 1
       FILESYSTEM_DISK: public
       SANCTUM_STATEFUL_DOMAINS: ${SANCTUM_STATEFUL_DOMAINS:-localhost,localhost:5173,localhost:8080,127.0.0.1,127.0.0.1:5173,127.0.0.1:8080}
-      SESSION_DRIVER: database
+      SESSION_DRIVER: redis
+      QUEUE_CONNECTION: redis
       SESSION_SECURE_COOKIE: ${SESSION_SECURE_COOKIE:-true}
       SESSION_SAME_SITE: lax
+services:
+  backend:
+    build:
+      context: ./backend
+    environment: *backend-environment
     volumes:
       - manga_uploads:/var/www/html/storage/app/public
     depends_on:
@@ -84,6 +86,46 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+    networks: [app]
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+    restart: unless-stopped
+
+  worker:
+    build:
+      context: ./backend
+    environment: *backend-environment
+    command: ["php", "artisan", "queue:work", "redis", "--sleep=3", "--tries=3", "--timeout=90", "--max-time=3600"]
+    volumes:
+      - manga_uploads:/var/www/html/storage/app/public
+    depends_on:
+      backend:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks: [app]
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+    restart: unless-stopped
+
+  scheduler:
+    build:
+      context: ./backend
+    environment: *backend-environment
+    command: ["php", "artisan", "schedule:work"]
+    volumes:
+      - manga_uploads:/var/www/html/storage/app/public
+    depends_on:
+      backend:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
     networks: [app]
     logging:
       driver: json-file

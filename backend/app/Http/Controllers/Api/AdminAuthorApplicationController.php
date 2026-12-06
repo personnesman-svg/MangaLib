@@ -9,6 +9,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\AuthorApplication;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -48,7 +49,8 @@ class AdminAuthorApplicationController extends Controller
     }
 
     /**
-     * Проверяет решение и сохраняет статус, заметку и данные модератора. В текущей реализации проверка pending и изменение роли выполняются без блокировки строки заявки.
+     * Блокирует заявку и заявителя на время решения, не допускает повторной обработки
+     * и никогда не понижает существующую роль author/admin.
      */
     public function review(Request $request, AuthorApplication $application)
     {
@@ -56,22 +58,36 @@ class AdminAuthorApplicationController extends Controller
             'status' => ['required', Rule::in(['approved', 'rejected'])],
             'admin_note' => ['nullable', 'string', 'max:5000'],
         ]);
-        // AUDIT: SEC-02 — проверка pending выполняется до транзакции, заявка не блокируется; присвоение роли далее безусловное.
-        abort_unless($application->status === 'pending', 409, 'Эта заявка уже рассмотрена.');
 
-        DB::transaction(function () use ($request, $application, $data) {
-            $application->update([
+        $reviewedApplication = DB::transaction(function () use ($request, $application, $data) {
+            $lockedApplication = AuthorApplication::query()
+                ->lockForUpdate()
+                ->findOrFail($application->id);
+
+            abort_unless($lockedApplication->status === 'pending', 409, 'Эта заявка уже рассмотрена.');
+
+            $applicant = User::query()
+                ->lockForUpdate()
+                ->findOrFail($lockedApplication->user_id);
+
+            $lockedApplication->update([
                 'status' => $data['status'],
                 'admin_note' => $data['admin_note'] ?? null,
                 'reviewed_by' => $request->user()->id,
                 'reviewed_at' => now(),
             ]);
 
-            if ($data['status'] === 'approved') {
-                $application->user()->update(['role' => 'author']);
+            // Only promote a regular user. An administrator or an existing author must never be downgraded.
+            if ($data['status'] === 'approved' && $applicant->role === 'user') {
+                $applicant->forceFill(['role' => 'author'])->save();
             }
+
+            return $lockedApplication->fresh();
         });
 
-        return response()->json(['data' => ['id' => $application->id, 'status' => $application->fresh()->status]]);
+        return response()->json(['data' => [
+            'id' => $reviewedApplication->id,
+            'status' => $reviewedApplication->status,
+        ]]);
     }
 }

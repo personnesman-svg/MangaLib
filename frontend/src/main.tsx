@@ -12,9 +12,9 @@ import { router } from './router';
 import 'antd/dist/reset.css';
 import './styles.css';
 
-// Один QueryClient на всё SPA: страницы разделяют данные, а mutation invalidation обновляет общие списки. staleTime снижает повторные GET при навигации.
+// Один QueryClient на всё SPA: страницы используют общий кэш, а invalidation после mutation обновляет связанные списки. staleTime снижает число повторных GET при навигации.
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1, staleTime: 15_000, refetchOnWindowFocus: false } } });
-// React монтируется в div#root из index.html. StrictMode в dev помогает замечать небезопасные побочные эффекты.
+// React монтируется в div#root из index.html. StrictMode в режиме разработки помогает замечать небезопасные побочные эффекты.
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <ConfigProvider theme={{ algorithm: theme.darkAlgorithm, token: {

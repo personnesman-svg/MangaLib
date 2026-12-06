@@ -5,7 +5,7 @@
 import axios, { type AxiosError, type InternalAxiosRequestConfig } from 'axios';
 
 /** Общая конфигурация Axios; upload-вызовы явно переопределяют timeout и задают прогресс. */
-// Все API-вызовы должны идти через один instance, чтобы не расходились credentials, XSRF и interceptor поведение.
+// Все API-запросы используют один экземпляр Axios, чтобы настройки credentials, XSRF и interceptor не расходились.
 export const api = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL ?? '/api',
   headers: { Accept: 'application/json' },
@@ -30,8 +30,8 @@ function isSessionBootstrapRequest(url: string): boolean {
 }
 
 /**
- * FE-04: если Laravel вернул 419, обновляем XSRF-cookie и повторяем запрос ровно один раз.
- * 401 на защищённом API отправляет событие AuthProvider/AppShell, чтобы сбросить локальную сессию.
+ * Если Laravel вернул 419, обновляем XSRF-cookie и повторяем запрос ровно один раз.
+ * Ответ 401 от защищённого API отправляет событие в AuthProvider/AppShell для сброса локального состояния сессии.
  */
 api.interceptors.response.use(
   (response) => response,

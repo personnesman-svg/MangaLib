@@ -37,7 +37,7 @@ export function ReaderPage() {
     setReadyChapterId(null);
     const resume = data?.resume_page_number ?? 1;
     setPageNumber(resume);
-    // Force the initial POST as well; the GET above no longer writes a progress record.
+    // Принудительно отправляем POST и при первой загрузке: GET выше больше не записывает прогресс чтения.
     sentProgress.current = 0;
     if (!data) return;
     const readyFrame = window.requestAnimationFrame(() => {
@@ -46,7 +46,7 @@ export function ReaderPage() {
     });
     return () => window.cancelAnimationFrame(readyFrame);
   }, [chapterId, data?.resume_page_number]);
-  // Restore the saved position on chapter load, but use the current page when returning from single-page mode.
+  // При открытии главы восстанавливаем сохранённую позицию; при возврате из режима одной страницы сохраняем текущую.
   useEffect(() => {
     if (!data) return;
     const returningToScroll = mode === 'scroll' && previousMode.current === 'page';

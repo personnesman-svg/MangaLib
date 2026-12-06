@@ -1,9 +1,8 @@
 # Основной стек приложения: PHP-FPM backend, MySQL, Nginx и общие Docker volumes для базы/загрузок.
 # Production overlay добавляет Caddy; локальный override публикует Nginx на localhost:8080.
-# AUDIT: INF-04 — значение SESSION_SECURE_COOKIE по умолчанию false; для HTTPS production его надо задавать true.
-# AUDIT: INF-07 — для backend/nginx нет healthcheck и для логов нет настроенной ротации.
+# AUDIT: INF-04 — production-default для Secure cookie включён; локальный .env.example явно задаёт false для HTTP.
+# AUDIT: INF-07 — для backend/nginx пока нет healthcheck и ротации логов; это отдельная эксплуатационная правка.
 services:
-  # PHP-FPM приложение; конфигурация передаётся через environment, загруженные файлы лежат в volume.
   backend:
     build:
       context: ./backend
@@ -23,7 +22,7 @@ services:
       FILESYSTEM_DISK: public
       SANCTUM_STATEFUL_DOMAINS: ${SANCTUM_STATEFUL_DOMAINS:-localhost,localhost:5173,localhost:8080,127.0.0.1,127.0.0.1:5173,127.0.0.1:8080}
       SESSION_DRIVER: database
-      SESSION_SECURE_COOKIE: ${SESSION_SECURE_COOKIE:-false}
+      SESSION_SECURE_COOKIE: ${SESSION_SECURE_COOKIE:-true}
       SESSION_SAME_SITE: lax
     volumes:
       - manga_uploads:/var/www/html/storage/app/public
@@ -33,7 +32,6 @@ services:
     networks: [app]
     restart: unless-stopped
 
-  # MySQL доступен только во внутренней сети Compose, наружу порт не публикуется.
   db:
     image: mysql:8.4
     environment:
@@ -45,14 +43,13 @@ services:
     volumes:
       - mysql_data:/var/lib/mysql
     healthcheck:
-      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p$${MYSQL_ROOT_PASSWORD} --silent"]
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p$$${MYSQL_ROOT_PASSWORD} --silent"]
       interval: 5s
       timeout: 5s
       retries: 20
     networks: [app]
     restart: unless-stopped
 
-  # Nginx раздаёт frontend и storage, а API отправляет в backend.
   nginx:
     build:
       context: .
@@ -64,7 +61,6 @@ services:
     networks: [app]
     restart: unless-stopped
 
-# Именованные volumes сохраняют базу и загруженные файлы между пересозданиями контейнеров.
 volumes:
   mysql_data:
     name: ${VOLUME_PREFIX:-manga-platform}_mysql_data

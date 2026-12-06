@@ -44,6 +44,7 @@ class ImageStorage
             ]);
         }
 
+        // Проверяем содержимое декодером, а не доверяем только имени файла или клиентскому MIME.
         $bytes = @file_get_contents($file->getRealPath());
         $image = is_string($bytes) ? @imagecreatefromstring($bytes) : false;
 
@@ -59,9 +60,11 @@ class ImageStorage
         }
 
         try {
+            // Ориентируем пиксели до resize/encode: после WebP-конвертации исходные EXIF уже не используются браузером.
             $image = $this->applyExifOrientation($image, $file, $mime);
             $sourceWidth = imagesx($image);
             $sourceHeight = imagesy($image);
+            // Scale никогда не превышает 1: маленькие картинки не растягиваются, большие вписываются в обе стороны.
             $scale = min(1, $maxWidth / $sourceWidth, $maxHeight / $sourceHeight);
 
             if ($scale < 1) {
@@ -102,6 +105,7 @@ class ImageStorage
                 throw new \RuntimeException('GD собран без поддержки WebP.');
             }
 
+            // Кодируем в памяти, чтобы сохранить результат в Storage под UUID-именем без исходных EXIF metadata.
             ob_start();
             $encoded = imagewebp($image, null, self::WEBP_QUALITY);
             $webp = ob_get_clean();

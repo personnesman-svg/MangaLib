@@ -23,6 +23,7 @@ class ChapterPageManager
     {
     }
 
+    /** Загружает страницы в стабильном порядке и преобразует внутренние пути в URL соответствующего access scope. */
     public function list(MangaChapter $chapter, string $scope = 'public'): Collection
     {
         return $chapter->pages()->orderBy('page_number')->orderBy('id')->get()->map(
@@ -30,11 +31,17 @@ class ChapterPageManager
         );
     }
 
+    /**
+     * Переставляет страницы только если передан точный полный набор ID текущей главы.
+     * Временный диапазон page_number нужен из-за уникального индекса (chapter_id, page_number):
+     * промежуточный UPDATE не должен столкнуться с номером, который ещё занимает другая строка.
+     */
     public function reorder(MangaChapter $chapter, array $order, bool $unpublish): Collection
     {
         return DB::transaction(function () use ($chapter, $order, $unpublish) {
             $lockedChapter = MangaChapter::query()->lockForUpdate()->findOrFail($chapter->id);
             $pages = $lockedChapter->pages()->orderBy('page_number')->orderBy('id')->lockForUpdate()->get();
+            // Клиент задаёт только последовательность ID; принадлежность и полнота набора сверяются с заблокированными строками БД.
             $requestedIds = collect($order)->pluck('id')->map(fn ($id) => (int) $id)->values();
             $currentIds = $pages->pluck('id')->map(fn ($id) => (int) $id)->sort()->values();
             $sortedRequestedIds = $requestedIds->sort()->values();
@@ -65,6 +72,7 @@ class ChapterPageManager
         });
     }
 
+    /** Удаляет строку и уплотняет page_number в транзакции, но файл удаляет только после commit БД. */
     public function delete(MangaChapter $chapter, int $pageId, bool $unpublish): void
     {
         $path = DB::transaction(function () use ($chapter, $pageId, $unpublish) {
@@ -97,6 +105,7 @@ class ChapterPageManager
         }
     }
 
+    /** Сначала сохраняет новый файл; при rollback удаляет его, после commit удаляет старый файл. */
     public function replace(MangaChapter $chapter, int $pageId, UploadedFile $file, bool $unpublish): ChapterPage
     {
         $newPath = $this->imageStorage->store($file, "chapters/{$chapter->id}");
@@ -132,6 +141,7 @@ class ChapterPageManager
         return $updated;
     }
 
+    /** DTO страницы: внутренний image_path остаётся в данных для UI управления, URL выбирается по scope. */
     public function present(ChapterPage $page, string $scope = 'public'): array
     {
         $prefix = match ($scope) {
@@ -148,6 +158,7 @@ class ChapterPageManager
         ];
     }
 
+    /** Авторское изменение содержимого делает ранее одобренную главу черновиком до повторной модерации. */
     private function applyAuthorUnpublish(MangaChapter $chapter, bool $unpublish): void
     {
         if ($unpublish && $chapter->is_published) {

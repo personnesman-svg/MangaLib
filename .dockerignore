@@ -1,10 +1,15 @@
-# Исключает тяжёлые зависимости, результат сборки и секреты из Docker build context.
+# Root context is used by deploy/Dockerfile. Never send local credentials, runtime data, or caches to the builder.
 **/node_modules
 **/vendor
 **/dist
 .git
-.env
-.env.*
-!.env.example
-!.env.prod.example
+**/.env
+**/.env.*
+!/.env.example
+!/.env.prod.example
+!**/.env.example
 *.log
+**/storage/app/public/**
+**/storage/framework/**
+**/storage/logs/**
+**/bootstrap/cache/*.php

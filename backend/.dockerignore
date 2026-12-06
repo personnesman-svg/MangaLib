@@ -1,7 +1,16 @@
-# Backend build context не должен содержать локальный .env, vendor, Git или журналы.
+# Backend is built with context ./backend, so the repository-root .dockerignore does not apply here.
+# Keep credentials, installed dependencies, tests, runtime data and generated Laravel caches out of the image context.
 .env
 .env.*
 !.env.example
-.git
 /vendor
-/storage/logs/*
+/node_modules
+/tests
+/phpunit.xml
+/.phpunit.cache
+/.phpunit.result.cache
+/storage/app/public/**
+/storage/framework/**
+/storage/logs/**
+/bootstrap/cache/*.php
+.git

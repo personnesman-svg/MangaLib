@@ -47,6 +47,7 @@ class CleanupOrphanedChapterPageFilesTest extends TestCase
         ]);
 
         Carbon::setTestNow(now()->addDays(2));
+        touch(Storage::disk('public')->path($recent), Carbon::now()->timestamp);
         try {
             $this->artisan('manga:cleanup-orphaned-pages --older-than=24')
                 ->assertExitCode(0);

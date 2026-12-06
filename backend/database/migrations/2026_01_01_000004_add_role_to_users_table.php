@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\Schema;
 /** Анонимная миграция, которую Laravel запускает по имени файла и записывает в таблицу migrations. */
 return new class extends Migration {
     /**
-     * Применяет изменение схемы. Некоторые миграции также переносят значения в новые поля.
+     * Добавляет индексированную роль с default=user: существующие и новые аккаунты остаются обычными пользователями, пока доверенный административный процесс не повысит роль.
      */
     public function up(): void {
         Schema::table('users', function (Blueprint $table) {

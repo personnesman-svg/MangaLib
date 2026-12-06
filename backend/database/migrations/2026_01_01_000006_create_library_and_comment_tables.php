@@ -12,13 +12,14 @@ use Illuminate\Support\Facades\Schema;
 /** Анонимная миграция, которую Laravel запускает по имени файла и записывает в таблицу migrations. */
 return new class extends Migration {
     /**
-     * Применяет изменение схемы. Некоторые миграции также переносят значения в новые поля.
+     * Создаёт закладки, последнюю позицию чтения и древовидные комментарии. Составные ключи/UNIQUE предотвращают дубли bookmark и reading_progress для пары user+title; внешние ключи задают поведение удаления связанных записей.
      */
     public function up(): void {
         Schema::create('bookmarks', function (Blueprint $table) {
             $table->foreignId('user_id')->constrained()->cascadeOnDelete();
             $table->foreignId('manga_title_id')->constrained()->cascadeOnDelete();
             $table->timestamps();
+            // Pivot PK гарантирует одну закладку на пользователя и тайтл.
             $table->primary(['user_id', 'manga_title_id']);
         });
         Schema::create('reading_progress', function (Blueprint $table) {
@@ -29,6 +30,7 @@ return new class extends Migration {
             $table->unsignedInteger('page_number')->default(1);
             $table->timestamp('last_read_at')->nullable()->index();
             $table->timestamps();
+            // История хранит одну актуальную позицию на пользователя и тайтл; POST progress обновляет её, а не создаёт строку на каждый просмотр.
             $table->unique(['user_id', 'manga_title_id']);
         });
         Schema::create('comments', function (Blueprint $table) {

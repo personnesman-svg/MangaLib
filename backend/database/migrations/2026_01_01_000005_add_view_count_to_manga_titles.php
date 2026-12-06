@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\Schema;
 /** Анонимная миграция, которую Laravel запускает по имени файла и записывает в таблицу migrations. */
 return new class extends Migration {
     /**
-     * Применяет изменение схемы. Некоторые миграции также переносят значения в новые поля.
+     * Добавляет unsigned счётчик просмотров, default 0 для существующих тайтлов и индекс для сортировки каталога по популярности.
      */
     public function up(): void { Schema::table('manga_titles', fn (Blueprint $table) => $table->unsignedBigInteger('view_count')->default(0)->index()); }
     /**

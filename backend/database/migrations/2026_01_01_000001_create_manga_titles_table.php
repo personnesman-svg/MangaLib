@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\Schema;
 /** Анонимная миграция, которую Laravel запускает по имени файла и записывает в таблицу migrations. */
 return new class extends Migration {
     /**
-     * Применяет изменение схемы. Некоторые миграции также переносят значения в новые поля.
+     * Создаёт основную запись каталога. Уникальный slug используется в публичном URL, is_published по умолчанию false закрывает черновики от публичной выдачи. Для поиска добавляется FULLTEXT-индекс на MySQL/MariaDB; SQLite-тесты используют LIKE.
      */
     public function up(): void
     {

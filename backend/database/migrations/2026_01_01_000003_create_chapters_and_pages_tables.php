@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\Schema;
 /** Анонимная миграция, которую Laravel запускает по имени файла и записывает в таблицу migrations. */
 return new class extends Migration {
     /**
-     * Применяет изменение схемы. Некоторые миграции также переносят значения в новые поля.
+     * Создаёт главы и дочерние страницы. Составные UNIQUE индексы обеспечивают уникальный номер главы в пределах тайтла и уникальный page_number в пределах главы; cascade удаляет дочерние строки вместе с родителем.
      */
     public function up(): void
     {
@@ -24,6 +24,7 @@ return new class extends Migration {
             $table->boolean('is_published')->default(false)->index();
             $table->timestamp('published_at')->nullable();
             $table->timestamps();
+            // Номер главы уникален только внутри своего тайтла; блокировка в контроллере сериализует вычисление следующего номера.
             $table->unique(['manga_title_id', 'number']);
         });
         Schema::create('chapter_pages', function (Blueprint $table) {
@@ -32,6 +33,7 @@ return new class extends Migration {
             $table->unsignedInteger('page_number');
             $table->string('image_path');
             $table->timestamps();
+            // page_number не может повторяться в одной главе; reorder временно сдвигает номера, чтобы обойти это ограничение без collision.
             $table->unique(['manga_chapter_id', 'page_number']);
         });
     }

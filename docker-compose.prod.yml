@@ -1,0 +1,24 @@
+# Production overlay: убирает публикацию внутреннего Nginx и добавляет Caddy на публичные порты HTTP/HTTPS.
+services:
+  nginx:
+    ports: []
+  # Публичная точка входа production: TLS-сертификаты и конфигурация Caddy хранятся в volumes.
+  caddy:
+    image: caddy:2-alpine
+    environment:
+      DOMAIN: ${DOMAIN:?Set DOMAIN to your real domain in .env}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on: [nginx]
+    networks: [app]
+    restart: unless-stopped
+
+volumes:
+  caddy_data:
+  caddy_config:

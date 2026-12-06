@@ -1,0 +1,10 @@
+# Исключает тяжёлые зависимости, результат сборки и секреты из Docker build context.
+**/node_modules
+**/vendor
+**/dist
+.git
+.env
+.env.*
+!.env.example
+!.env.prod.example
+*.log

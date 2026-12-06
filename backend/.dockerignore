@@ -1,0 +1,7 @@
+# Backend build context не должен содержать локальный .env, vendor, Git или журналы.
+.env
+.env.*
+!.env.example
+.git
+/vendor
+/storage/logs/*

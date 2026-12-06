@@ -1,0 +1,13 @@
+# Production reverse proxy: Caddy принимает запросы домена, автоматически выпускает TLS-сертификат и проксирует на Nginx.
+# AUDIT: INF-04 — HSTS, CSP и Permissions-Policy в текущем блоке header пока не заданы.
+{$DOMAIN} {
+    encode zstd gzip
+    # Nginx остаётся внутренним приложением; TLS завершается на Caddy.
+    reverse_proxy nginx:80
+    header {
+        X-Content-Type-Options nosniff
+        Referrer-Policy strict-origin-when-cross-origin
+        X-Frame-Options DENY
+        -Server
+    }
+}

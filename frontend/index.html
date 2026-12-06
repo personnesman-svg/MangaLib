@@ -1,0 +1,19 @@
+/**
+ * Назначение: HTML-шаблон Vite: содержит root-элемент, в который React монтирует приложение, и подключает main.tsx.
+ * Компонент/модуль работает в браузере; сетевые запросы и побочные эффекты отмечены рядом с соответствующим кодом.
+ */
+<!-- Шаблон SPA: приложение монтируется в #root, а код React загружается из /src/main.tsx. -->
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#141414" />
+    <!-- AUDIT: FE-06 — заголовок статический; динамических SEO/OG-тегов, sitemap и prerender в текущем SPA нет. -->
+    <title>Manga Library</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

@@ -1,0 +1,4 @@
+# Локальные env-файлы, Composer vendor и приватные ключи исключаются из Git.
+/.env
+/vendor
+/storage/*.key

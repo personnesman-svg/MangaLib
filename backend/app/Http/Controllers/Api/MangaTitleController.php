@@ -1,0 +1,109 @@
+<?php
+/**
+ * Назначение: Публичное API каталога: фильтрует и сортирует опубликованные тайтлы, а также возвращает карточку тайтла и его опубликованные главы.
+ * Связи: файл вызывается Laravel или связанными маршрутами/моделями; конкретные точки входа описаны ниже.
+ * Примечание: комментарии поясняют текущую реализацию и не меняют её поведение.
+ */
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use App\Models\MangaTitle;
+use Illuminate\Http\Request;
+
+/** Контроллер публичного каталога и карточки тайтла. */
+class MangaTitleController extends Controller
+{
+    /**
+     * Проверяет параметры фильтров, выбирает только опубликованные тайтлы и возвращает каталог страницами по 24 записи.
+     */
+    public function index(Request $request)
+    {
+        $validated = $request->validate([
+            'search' => ['sometimes', 'nullable', 'string', 'max:120'],
+            'status' => ['sometimes', 'nullable', 'in:ongoing,completed,hiatus,cancelled'],
+            'genre' => ['sometimes', 'nullable', 'string', 'max:100'],
+            'type' => ['sometimes', 'nullable', 'in:manga,manhwa,manhua,comic,webtoon,novel'],
+            'year' => ['sometimes', 'nullable', 'integer', 'min:1900', 'max:' . (now()->year + 10)],
+            'sort' => ['sometimes', 'nullable', 'in:updated,popular,name'],
+            'page' => ['sometimes', 'integer', 'min:1'],
+        ]);
+
+        // AUDIT: SEC-03 — age_rating участвует в ответе ниже, но каталог не ограничивает 18+ контент по возрасту/профилю.
+        $query = MangaTitle::query()->where('is_published', true)->with('genres:id,name,slug')
+            ->withMax(['chapters as latest_chapter_number' => fn ($q) => $q->where('is_published', true)], 'number');
+        if (!empty($validated['search'])) {
+            $term = addcslashes($validated['search'], '%_\\');
+            $query->where(function ($builder) use ($term, $validated) {
+                $builder->where('name', 'like', "%{$term}%")
+                    ->orWhere('original_name', 'like', "%{$term}%");
+                if (!empty($validated['search'])) $builder->orWhereJsonContains('alternative_names', $validated['search']);
+            });
+        }
+        if (!empty($validated['status'])) $query->where('status', $validated['status']);
+        if (!empty($validated['type'])) $query->where('content_type', $validated['type']);
+        if (!empty($validated['year'])) $query->where('release_year', $validated['year']);
+        if (!empty($validated['genre'])) $query->whereHas('genres', fn ($q) => $q->where('slug', $validated['genre'])->orWhere('name', $validated['genre']));
+        // AUDIT: BE-02 — сортировка updated использует updated_at тайтла; публикация новой главы это поле здесь не обновляет.
+        match ($validated['sort'] ?? 'updated') {
+            'popular' => $query->orderByDesc('view_count')->orderByDesc('updated_at'),
+            'name' => $query->orderBy('name'),
+            default => $query->orderByDesc('updated_at'),
+        };
+        // AUDIT: BE-09 — каталог отдаёт полное description и использует поиск LIKE %...%; на карточке тайтла главы загружаются без отдельной пагинации.
+        $titles = $query->paginate(24)->withQueryString();
+        $titles->getCollection()->transform(fn (MangaTitle $title) => [
+            'id' => $title->id, 'slug' => $title->slug, 'name' => $title->name,
+            'description' => $title->description,
+            'original_name' => $title->original_name,
+            'alternative_names' => $title->alternative_names ?? [],
+            'author' => $title->author,
+            'artist' => $title->artist,
+            'release_year' => $title->release_year,
+            'content_type' => $title->content_type,
+            'age_rating' => $title->age_rating,
+            'is_colored' => $title->is_colored,
+            'cover_url' => $title->cover_path ? asset('storage/' . $title->cover_path) : null,
+            'status' => $title->status, 'genres' => $title->genres->pluck('name')->values(),
+            'latest_chapter' => $title->latest_chapter_number,
+            'view_count' => $title->view_count,
+            'updated_at' => $title->updated_at?->toISOString(),
+        ]);
+        return response()->json($titles);
+    }
+
+    /**
+     * Находит опубликованный тайтл по slug, подгружает жанры и опубликованные главы, увеличивает счётчик просмотров и формирует JSON.
+     */
+    public function show(string $slug)
+    {
+        $title = MangaTitle::query()->where('slug', $slug)->where('is_published', true)
+            ->with('genres:id,name,slug')
+            ->with(['chapters' => fn ($query) => $query->where('is_published', true)->withCount('pages')->orderByDesc('number')])
+            ->firstOrFail();
+        // AUDIT: BE-03 — каждый GET увеличивает счётчик без дедупликации посетителя; запрос чтения создаёт запись в БД.
+        $title->increment('view_count');
+        return response()->json(['data' => [
+            'id' => $title->id, 'slug' => $title->slug, 'name' => $title->name,
+            'description' => $title->description,
+            'original_name' => $title->original_name,
+            'alternative_names' => $title->alternative_names ?? [],
+            'author' => $title->author,
+            'artist' => $title->artist,
+            'release_year' => $title->release_year,
+            'content_type' => $title->content_type,
+            'age_rating' => $title->age_rating,
+            'is_colored' => $title->is_colored,
+            'cover_url' => $title->cover_path ? asset('storage/' . $title->cover_path) : null,
+            'status' => $title->status, 'genres' => $title->genres->pluck('name')->values(),
+            'view_count' => $title->view_count,
+            // AUDIT: BE-08 — DECIMAL может сериализоваться строкой с завершающими нулями (например, 12.000).
+            'latest_chapter' => $title->chapters->first()?->number,
+            'updated_at' => $title->updated_at?->toISOString(),
+            'chapters' => $title->chapters->map(fn ($chapter) => [
+                'id' => $chapter->id, 'number' => $chapter->number, 'name' => $chapter->name,
+                'published_at' => $chapter->published_at?->toISOString(), 'pages_count' => $chapter->pages_count,
+            ])->values(),
+        ]]);
+    }
+}

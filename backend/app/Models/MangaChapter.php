@@ -1,0 +1,43 @@
+<?php
+/**
+ * Назначение: Eloquent-модель главы; принадлежит тайтлу и содержит упорядоченный список страниц.
+ * Связи: файл вызывается Laravel или связанными маршрутами/моделями; конкретные точки входа описаны ниже.
+ * Примечание: комментарии поясняют текущую реализацию и не меняют её поведение.
+ */
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+/** Модель главы и её страниц. */
+class MangaChapter extends Model
+{
+    // AUDIT: BE-08 — поле number хранится как DECIMAL(10,3); accessor для удаления завершающих нулей пока отсутствует.
+    protected $fillable = ['manga_title_id', 'number', 'name', 'is_published', 'published_at'];
+
+    /**
+     * Преобразует флаг публикации в boolean, а published_at — в объект даты/времени.
+     */
+    protected function casts(): array
+    {
+        return ['is_published' => 'boolean', 'published_at' => 'datetime'];
+    }
+
+    /**
+     * Возвращает тайтл, которому принадлежит глава.
+     */
+    public function title(): BelongsTo
+    {
+        return $this->belongsTo(MangaTitle::class, 'manga_title_id');
+    }
+
+    /**
+     * Возвращает страницы главы в порядке page_number, чтобы читалка показывала их последовательно.
+     */
+    public function pages(): HasMany
+    {
+        return $this->hasMany(ChapterPage::class, 'manga_chapter_id')->orderBy('page_number');
+    }
+}

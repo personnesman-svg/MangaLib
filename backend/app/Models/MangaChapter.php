@@ -14,7 +14,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 /** Модель главы и её страниц. */
 class MangaChapter extends Model
 {
-    // AUDIT: BE-08 — поле number хранится как DECIMAL(10,3); accessor для удаления завершающих нулей пока отсутствует.
+    // В БД номер хранится DECIMAL(10,3); наружу его следует отдавать через display_number, чтобы не показывать лишние нули.
     protected $fillable = ['manga_title_id', 'number', 'name', 'is_published', 'published_at'];
 
     public function getDisplayNumberAttribute(): string

@@ -14,7 +14,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 /** Модель комментария и древовидных ответов. */
 class Comment extends Model
 {
-    // AUDIT: BE-01 — is_visible хранится и читается, но существующий API не предоставляет способ его изменить.
+    // is_visible не принимается из пользовательской формы создания; менять это поле может только административный API модерации.
     protected $fillable = ['user_id', 'manga_title_id', 'parent_id', 'content', 'is_visible', 'edited_at'];
     /**
      * Преобразует is_visible в PHP boolean, чтобы проверки видимости были однозначными.

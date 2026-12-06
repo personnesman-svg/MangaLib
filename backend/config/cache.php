@@ -1,6 +1,6 @@
 <?php
 /**
- * MangaLib: Хранилища кэша; в текущем Compose по умолчанию используется MySQL.
+ * Laravel cache stores. Laravel fallback — database, но docker-compose.yml явно задаёт CACHE_STORE=redis для app/worker/scheduler.
  * Настройки основаны на официальной конфигурации Laravel 12 / Sanctum 4.
  */
 
@@ -76,6 +76,7 @@ return [
             ],
         ],
 
+        // В production здесь хранятся ключи дедупликации просмотров; Redis Compose настроен с noeviction.
         'redis' => [
             'driver' => 'redis',
             'connection' => env('REDIS_CACHE_CONNECTION', 'cache'),

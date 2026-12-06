@@ -14,7 +14,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 /** Модель произведения/тайтла в каталоге. */
 class MangaTitle extends Model
 {
-    // AUDIT: SEC-05 — fillable содержит служебные поля публикации/владения; контроллеры должны передавать только проверенные данные.
+    // Модель разрешает служебные поля trusted-коду; не передавайте Request::all() без валидации и whitelist в контроллере.
     protected $fillable = ['owner_user_id', 'slug', 'name', 'original_name', 'alternative_names', 'description', 'author', 'artist', 'release_year', 'content_type', 'age_rating', 'is_colored', 'cover_path', 'status', 'is_published', 'view_count', 'review_status', 'review_note', 'reviewed_by', 'reviewed_at', 'first_published_at'];
     /**
      * Преобразует JSON-массив, флаги, счётчик и даты к типам PHP.

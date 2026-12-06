@@ -1,6 +1,6 @@
 <?php
 /**
- * MangaLib: Настройки cookie-сессий, SameSite, Secure и хранения сессий в БД.
+ * Cookie-сессии Sanctum SPA: Secure/SameSite/HttpOnly и backend store управляются через env; Compose использует Redis session driver.
  * Настройки основаны на официальной конфигурации Laravel 12 / Sanctum 4.
  */
 

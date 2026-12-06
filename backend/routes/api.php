@@ -45,6 +45,7 @@ Route::prefix('auth')->group(function () {
 });
 
 // Публичное чтение каталога и читалки: сами контроллеры дополнительно проверяют is_published.
+// GET endpoints остаются read-only; счётчики и прогресс записываются отдельными POST маршрутами.
 Route::get('/genres', [GenreController::class, 'index']);
 Route::get('/titles', [MangaTitleController::class, 'index']);
 Route::get('/titles/{slug}', [MangaTitleController::class, 'show']);

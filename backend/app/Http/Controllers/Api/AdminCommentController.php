@@ -1,4 +1,9 @@
 <?php
+/**
+ * Административная модерация комментариев: фильтрация/пагинация, правка текста,
+ * скрытие/восстановление видимости и удаление. Доступ обеспечен admin middleware
+ * в маршруте; каждое изменение дополнительно пишет audit-событие в Laravel log.
+ */
 
 namespace App\Http\Controllers\Api;
 
@@ -7,8 +12,10 @@ use App\Models\Comment;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 
+/** Изолированный от пользовательского API контроллер административных действий над любыми комментариями. */
 class AdminCommentController extends Controller
 {
+    /** Фильтрует комментарии по тайтлу, автору и видимости; ограничивает per_page и включает данные для таблицы админки. */
     public function index(Request $request)
     {
         $data = $request->validate([
@@ -35,6 +42,7 @@ class AdminCommentController extends Controller
         return response()->json($query->paginate(40)->withQueryString());
     }
 
+    /** Меняет только переданные поля; content и is_visible могут обновляться отдельно или вместе. */
     public function update(Request $request, Comment $comment)
     {
         $data = $request->validate([
@@ -64,6 +72,7 @@ class AdminCommentController extends Controller
         return response()->json(['data' => $comment->fresh()->load('user:id,name', 'title:id,name,slug')]);
     }
 
+    /** Физически удаляет комментарий; каскадный FK может удалить его ответы. Событие фиксируется в Laravel log. */
     public function destroy(Request $request, Comment $comment)
     {
         Log::warning('Administrator deleted a comment.', [

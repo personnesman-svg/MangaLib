@@ -20,6 +20,7 @@ use App\Http\Controllers\Api\MangaTitleController;
 use App\Http\Controllers\Api\ReaderController;
 use App\Http\Controllers\Api\AgeConfirmationController;
 use App\Http\Controllers\Api\ChapterPageImageController;
+use App\Http\Controllers\Api\MangaCoverImageController;
 use Illuminate\Support\Facades\Route;
 
 // AUDIT: LEGAL-01 — в SPA/API нет ToS, Privacy, takedown/DMCA-процесса и экспорта/удаления пользовательских данных.
@@ -28,6 +29,7 @@ use Illuminate\Support\Facades\Route;
 Route::get('/health', fn () => response()->json(['status' => 'ok']));
 Route::post('/age-confirmation', [AgeConfirmationController::class, 'store'])->middleware('throttle:10,1');
 Route::get('/pages/{page}/image', [ChapterPageImageController::class, 'publicImage'])->name('api.pages.image');
+Route::get('/titles/{title}/cover', [MangaCoverImageController::class, 'publicImage']);
 
 // Регистрация и вход открыты; после входа /me, logout и заявки защищены Sanctum cookie-сессией.
 Route::prefix('auth')->group(function () {
@@ -52,6 +54,7 @@ Route::get('/chapters/{chapter}', [ReaderController::class, 'show']);
 // Эти маршруты доступны только вошедшим авторам; владение конкретным тайтлом дополнительно проверяет контроллер.
 Route::middleware(['auth:sanctum', 'author'])->prefix('author')->group(function () {
     Route::get('/pages/{page}/image', [ChapterPageImageController::class, 'authorImage']);
+    Route::get('/titles/{title}/cover', [MangaCoverImageController::class, 'authorImage']);
     Route::get('/titles', [AuthorTitleController::class, 'index']);
     Route::post('/titles', [AuthorTitleController::class, 'store']);
     Route::post('/titles/{title}', [AuthorTitleController::class, 'update']);
@@ -80,6 +83,7 @@ Route::middleware('auth:sanctum')->group(function () {
     // Административные маршруты требуют одновременно Sanctum-аутентификацию и роль admin.
     Route::prefix('admin')->middleware('admin')->group(function () {
         Route::get('/pages/{page}/image', [ChapterPageImageController::class, 'adminImage']);
+        Route::get('/titles/{title}/cover', [MangaCoverImageController::class, 'adminImage']);
         Route::get('/comments', [AdminCommentController::class, 'index'])->middleware('throttle:60,1');
         Route::put('/comments/{comment}', [AdminCommentController::class, 'update'])->middleware('throttle:30,1');
         Route::delete('/comments/{comment}', [AdminCommentController::class, 'destroy'])->middleware('throttle:20,1');

@@ -69,7 +69,7 @@ class MangaTitleController extends Controller
             'content_type' => $title->content_type,
             'age_rating' => $title->age_rating,
             'is_colored' => $title->is_colored,
-            'cover_url' => ($title->age_rating !== '18+' || AgeGate::isConfirmed($request)) && $title->cover_path ? asset('storage/' . $title->cover_path) : null,
+            'cover_url' => ($title->age_rating !== '18+' || AgeGate::isConfirmed($request)) && $title->cover_path ? '/api/titles/' . $title->id . '/cover' : null,
             'status' => $title->status, 'genres' => $title->genres->pluck('name')->values(),
             'latest_chapter' => $title->latest_chapter_number !== null ? MangaChapter::formatNumber($title->latest_chapter_number) : null,
             'view_count' => $title->view_count,
@@ -134,7 +134,7 @@ class MangaTitleController extends Controller
             'content_type' => $title->content_type,
             'age_rating' => $title->age_rating,
             'is_colored' => $title->is_colored,
-            'cover_url' => $title->cover_path ? asset('storage/' . $title->cover_path) : null,
+            'cover_url' => $title->cover_path ? '/api/titles/' . $title->id . '/cover' : null,
             'status' => $title->status, 'genres' => $title->genres->pluck('name')->values(),
             'view_count' => $title->view_count,
             // AUDIT: BE-08 — DECIMAL может сериализоваться строкой с завершающими нулями (например, 12.000).

@@ -42,7 +42,7 @@ class AdminTitleController extends Controller
             'content_type' => $title->content_type,
             'age_rating' => $title->age_rating,
             'is_colored' => $title->is_colored,
-            'cover_url' => $title->cover_path ? asset('storage/' . $title->cover_path) : null,
+            'cover_url' => $title->cover_path ? '/api/admin/titles/' . $title->id . '/cover' : null,
             'status' => $title->status,
             'is_published' => $title->is_published,
             'owner_user_id' => $title->owner_user_id,

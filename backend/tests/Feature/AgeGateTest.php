@@ -22,6 +22,9 @@ class AgeGateTest extends TestCase
         parent::setUp();
         Storage::fake('public');
 
+        $coverPath = 'titles/1/cover.jpg';
+        Storage::disk('public')->put($coverPath, 'adult-cover-image');
+
         $this->title = MangaTitle::create([
             'slug' => 'restricted-title',
             'name' => 'Restricted Title',
@@ -29,6 +32,7 @@ class AgeGateTest extends TestCase
             'status' => 'ongoing',
             'is_published' => true,
             'age_rating' => '18+',
+            'cover_path' => $coverPath,
             'view_count' => 0,
         ]);
         $this->chapter = MangaChapter::create([
@@ -51,6 +55,9 @@ class AgeGateTest extends TestCase
         $this->getJson('/api/titles/' . $this->title->slug)
             ->assertForbidden()
             ->assertJsonPath('code', 'age_confirmation_required');
+
+        $this->getJson('/api/titles/' . $this->title->id . '/cover')
+            ->assertForbidden();
 
         $this->getJson('/api/chapters/' . $this->chapter->id)
             ->assertForbidden()
@@ -81,6 +88,10 @@ class AgeGateTest extends TestCase
             ->getJson('/api/titles/' . $this->title->slug)
             ->assertOk()
             ->assertJsonPath('data.age_rating', '18+');
+
+        $this->withHeaders($headers)
+            ->getJson('/api/titles/' . $this->title->id . '/cover')
+            ->assertOk();
 
         $this->withHeaders($headers)
             ->getJson('/api/chapters/' . $this->chapter->id)

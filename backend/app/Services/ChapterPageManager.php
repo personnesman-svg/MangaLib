@@ -19,6 +19,10 @@ use Throwable;
  */
 class ChapterPageManager
 {
+    public function __construct(private readonly ImageStorage $imageStorage)
+    {
+    }
+
     public function list(MangaChapter $chapter, string $scope = 'public'): Collection
     {
         return $chapter->pages()->orderBy('page_number')->orderBy('id')->get()->map(
@@ -95,7 +99,7 @@ class ChapterPageManager
 
     public function replace(MangaChapter $chapter, int $pageId, UploadedFile $file, bool $unpublish): ChapterPage
     {
-        $newPath = $file->store("chapters/{$chapter->id}", 'public');
+        $newPath = $this->imageStorage->store($file, "chapters/{$chapter->id}");
         if (!$newPath) {
             throw new \RuntimeException('Не удалось сохранить новое изображение страницы.');
         }

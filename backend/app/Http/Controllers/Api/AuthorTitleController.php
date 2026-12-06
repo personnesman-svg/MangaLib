@@ -58,7 +58,7 @@ class AuthorTitleController extends Controller
             $title = MangaTitle::create($data);
             $this->syncGenres($title, $genreNames);
             if ($cover) {
-                // AUDIT: BE-10 — оригинал сохраняется без ресайза, очистки EXIF/GPS и проверки предельных размеров изображения в пикселях.
+                // ImageStorage limits pixel dimensions, normalizes supported formats to WebP and drops embedded metadata.
                 $path = $cover->store("titles/{$title->id}", 'public');
                 $title->update(['cover_path' => $path]);
             }

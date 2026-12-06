@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\MangaChapter;
 use App\Models\MangaTitle;
 use App\Services\ChapterPageManager;
+use App\Services\ImageStorage;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -14,7 +15,10 @@ use Throwable;
 
 class AdminChapterController extends Controller
 {
-    public function __construct(private readonly ChapterPageManager $pageManager)
+    public function __construct(
+        private readonly ChapterPageManager $pageManager,
+        private readonly ImageStorage $imageStorage,
+    )
     {
     }
 
@@ -63,7 +67,7 @@ class AdminChapterController extends Controller
                 ]);
 
                 foreach ($files as $index => $file) {
-                    $path = $file->store("chapters/{$chapter->id}", 'public');
+                    $path = $this->imageStorage->store($file, "chapters/{$chapter->id}");
                     if (!$path) {
                         throw new \RuntimeException('Не удалось сохранить страницу главы.');
                     }
@@ -139,7 +143,7 @@ class AdminChapterController extends Controller
                 $next = ((int) $lockedChapter->pages()->max('page_number')) + 1;
 
                 foreach (array_values($data['pages']) as $index => $file) {
-                    $path = $file->store("chapters/{$lockedChapter->id}", 'public');
+                    $path = $this->imageStorage->store($file, "chapters/{$lockedChapter->id}");
                     if (!$path) {
                         throw new \RuntimeException('Не удалось сохранить страницу главы.');
                     }

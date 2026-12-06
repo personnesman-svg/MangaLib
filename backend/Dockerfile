@@ -10,9 +10,10 @@ COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 
 # Build only extensions that are not already enabled in this PHP image.
 RUN set -eux; \
-    apk add --no-cache --virtual .build-deps $PHPIZE_DEPS icu-dev libzip-dev oniguruma-dev libxml2-dev curl-dev; \
-    apk add --no-cache icu-libs libzip oniguruma libxml2 libcurl; \
-    for ext in pdo_mysql mbstring intl zip bcmath opcache xml curl fileinfo exif; do \
+    apk add --no-cache --virtual .build-deps $PHPIZE_DEPS icu-dev libzip-dev oniguruma-dev libxml2-dev curl-dev libpng-dev libjpeg-turbo-dev libwebp-dev freetype-dev; \
+    apk add --no-cache icu-libs libzip oniguruma libxml2 libcurl libpng libjpeg-turbo libwebp freetype; \
+    docker-php-ext-configure gd --with-freetype --with-jpeg --with-webp; \
+    for ext in pdo_mysql mbstring intl zip bcmath opcache xml curl fileinfo exif gd; do \
         if ! php -m | grep -i -x "$ext" >/dev/null 2>&1; then \
             docker-php-ext-install -j"$(nproc)" "$ext"; \
         fi; \
@@ -33,9 +34,10 @@ FROM php:8.4-fpm-alpine AS runtime
 
 # Runtime libraries are kept without compiler toolchain; PHP extensions mirror the vendor stage.
 RUN set -eux; \
-    apk add --no-cache --virtual .build-deps $PHPIZE_DEPS icu-dev libzip-dev oniguruma-dev libxml2-dev curl-dev; \
-    apk add --no-cache icu-libs libzip oniguruma libxml2 libcurl; \
-    for ext in pdo_mysql mbstring intl zip bcmath opcache xml curl fileinfo exif; do \
+    apk add --no-cache --virtual .build-deps $PHPIZE_DEPS icu-dev libzip-dev oniguruma-dev libxml2-dev curl-dev libpng-dev libjpeg-turbo-dev libwebp-dev freetype-dev; \
+    apk add --no-cache icu-libs libzip oniguruma libxml2 libcurl libpng libjpeg-turbo libwebp freetype; \
+    docker-php-ext-configure gd --with-freetype --with-jpeg --with-webp; \
+    for ext in pdo_mysql mbstring intl zip bcmath opcache xml curl fileinfo exif gd; do \
         if ! php -m | grep -i -x "$ext" >/dev/null 2>&1; then \
             docker-php-ext-install -j"$(nproc)" "$ext"; \
         fi; \

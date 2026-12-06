@@ -5,7 +5,7 @@
 import { useRef, useState } from 'react';
 import {
   Alert, Button, Checkbox, Empty, Form, Input, InputNumber, Modal, Popconfirm,
-  Result, Select, Space, Spin, Table, Tag, Typography, Upload, message,
+  Progress, Result, Select, Space, Spin, Table, Tag, Typography, Upload, message,
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import type { UploadProps } from 'antd';
@@ -169,6 +169,8 @@ function AuthorWorkspace() {
   const [cover, setCover] = useState<File | null>(null);
   const [pages, setPages] = useState<(File & { uid: string })[]>([]);
   const pageFileIds = useRef(new Set<string>());
+  const ignoredPageFileIds = useRef(new Set<string>());
+  const [uploadPercent, setUploadPercent] = useState(0);
   const [errorText, setErrorText] = useState('');
   const [form] = Form.useForm();
   const [chapterForm] = Form.useForm();
@@ -186,16 +188,27 @@ function AuthorWorkspace() {
   };
   const pageProps: UploadProps = {
     multiple: true,
-    beforeUpload: (file) => {
-      if (!pageFileIds.current.has(file.uid) && pageFileIds.current.size >= 30) {
-        message.error('За одну загрузку можно выбрать не более 30 страниц. Загружай их несколькими партиями.');
-        return Upload.LIST_IGNORE;
+    beforeUpload: (file, fileList) => {
+      if (ignoredPageFileIds.current.has(file.uid)) return Upload.LIST_IGNORE;
+      // Обрабатываем весь native FileList один раз — порядок выбора сохраняется для каждого пакета.
+      if (file.uid === fileList[0]?.uid) {
+        const batch = fileList.filter((item) => !pageFileIds.current.has(item.uid));
+        if (pageFileIds.current.size + batch.length > 30) {
+          batch.forEach((item) => ignoredPageFileIds.current.add(item.uid));
+          message.error('За одну загрузку можно выбрать не более 30 страниц. Загружай их несколькими партиями.');
+          return Upload.LIST_IGNORE;
+        }
+        batch.forEach((item) => pageFileIds.current.add(item.uid));
+        setPages((old) => [...old, ...batch]);
       }
-      pageFileIds.current.add(file.uid);
-      setPages((old) => old.some((item) => item.uid === file.uid) ? old : [...old, file]);
       return false;
     },
-    onRemove: (file) => { pageFileIds.current.delete(file.uid); setPages((old) => old.filter((item) => item.uid !== file.uid)); return true; },
+    onRemove: (file) => {
+      pageFileIds.current.delete(file.uid);
+      ignoredPageFileIds.current.delete(file.uid);
+      setPages((old) => old.filter((item) => item.uid !== file.uid));
+      return true;
+    },
     accept: 'image/jpeg,image/png,image/webp,image/avif',
   };
 
@@ -213,11 +226,14 @@ function AuthorWorkspace() {
       });
       if (cover) body.append('cover', cover);
       if (editing) await api.post(`/author/titles/${editing.id}`, body);
-      else await api.post('/author/titles', body);
+      else await api.post('/author/titles', body, {
+        timeout: 15 * 60 * 1000,
+        onUploadProgress: (event) => { if (event.total) setUploadPercent(Math.round((event.loaded / event.total) * 100)); },
+      });
     },
     onSuccess: async () => {
       message.success(editing ? 'Изменения отправлены на повторную модерацию.' : 'Тайтл создан и отправлен на модерацию.');
-      setTitleModal(false); setEditing(null); setCover(null); setErrorText(''); form.resetFields();
+      setTitleModal(false); setEditing(null); setCover(null); setErrorText(''); setUploadPercent(0); form.resetFields();
       await Promise.all([
         client.invalidateQueries({ queryKey: ['author-titles'] }),
         client.invalidateQueries({ queryKey: ['titles'] }),
@@ -241,11 +257,15 @@ function AuthorWorkspace() {
       body.append('number', String(values.number));
       if (values.name) body.append('name', values.name);
       pages.forEach((file) => body.append('pages[]', file));
-      await api.post(`/author/titles/${chapterTitle.id}/chapters`, body);
+      setUploadPercent(0);
+      await api.post(`/author/titles/${chapterTitle.id}/chapters`, body, {
+        timeout: 15 * 60 * 1000,
+        onUploadProgress: (event) => { if (event.total) setUploadPercent(Math.round((event.loaded / event.total) * 100)); },
+      });
     },
     onSuccess: async () => {
       message.success('Глава создана и ожидает проверки администратора.');
-      setChapterTitle(null); setPages([]); pageFileIds.current.clear(); chapterForm.resetFields();
+      setChapterTitle(null); setPages([]); pageFileIds.current.clear(); ignoredPageFileIds.current.clear(); setUploadPercent(0); chapterForm.resetFields();
       await Promise.all([client.invalidateQueries({ queryKey: ['author-titles'] }), client.invalidateQueries({ queryKey: ['author-chapters'] }), client.invalidateQueries({ queryKey: ['titles'] })]);
     },
     onError: (error) => setErrorText(apiError(error)),
@@ -304,6 +324,7 @@ function AuthorWorkspace() {
       {errorText && <Alert type="error" message={errorText} showIcon className="modal-alert" />}
       {editing?.is_published && <Alert type="warning" showIcon className="modal-alert" message="Редактирование снимет текущую версию с публикации до повторного одобрения администратором." />}
       <Form form={form} layout="vertical" onFinish={(values) => saveTitle.mutate(values)}>
+        {saveTitle.isPending && cover && <Progress percent={uploadPercent} status={uploadPercent === 100 ? 'active' : 'normal'} />}
         <Form.Item name="name" label="Название" rules={[{ required: true, max: 190 }]}><Input /></Form.Item>
         <Form.Item name="slug" label="URL (оставь пустым для автогенерации)"><Input placeholder="my-manga" /></Form.Item>
         <Form.Item name="original_name" label="Оригинальное название"><Input /></Form.Item>
@@ -330,7 +351,12 @@ function AuthorWorkspace() {
       <Form form={chapterForm} layout="vertical" onFinish={(values) => saveChapter.mutate(values)}>
         <Form.Item name="number" label="Номер главы" rules={[{ required: true }]}><InputNumber min={0} max={9999999.999} step={0.001} style={{ width: '100%' }} /></Form.Item>
         <Form.Item name="name" label="Название главы"><Input /></Form.Item>
-        <Form.Item label="Страницы (выбирай в нужном порядке)"><Upload {...pageProps} listType="text"><Button icon={<UploadOutlined />}>Добавить страницы</Button></Upload><Typography.Text type="secondary">До 30 изображений за загрузку, до 15 МБ каждое. Можно добавлять страницы позже из раздела «Главы».</Typography.Text></Form.Item>
+        <Form.Item label="Страницы (выбирай в нужном порядке)">
+          <Upload {...pageProps} listType="text"><Button icon={<UploadOutlined />}>Добавить страницы</Button></Upload>
+          {pages.length > 0 && <div className="ordered-page-preview"><Typography.Text strong>Порядок отправки ({pages.length})</Typography.Text><ol>{pages.map((file, index) => <li key={file.uid}>{index + 1}. {file.name}</li>)}</ol></div>}
+          {saveChapter.isPending && <Progress percent={uploadPercent} status={uploadPercent === 100 ? 'active' : 'normal'} />}
+          <Typography.Text type="secondary">До 30 изображений за загрузку, до 15 МБ каждое. Можно добавлять страницы позже из раздела «Главы».</Typography.Text>
+        </Form.Item>
       </Form>
     </Modal>
   </div>;

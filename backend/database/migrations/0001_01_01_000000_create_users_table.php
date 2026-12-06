@@ -11,7 +11,8 @@ use Illuminate\Support\Facades\Schema;
 return new class extends Migration
 {
     /**
-     * Run the migrations.
+     * Создаёт identity/session основу Laravel: users — учётные записи, password_reset_tokens — инфраструктура reset flow,
+     * sessions — server-side SPA sessions Sanctum. Наличие таблицы reset tokens не означает, что UI/API сброса пароля уже реализован.
      */
     public function up(): void
     {
@@ -31,6 +32,7 @@ return new class extends Migration
             $table->timestamp('created_at')->nullable();
         });
 
+        // Sanctum stateful SPA опирается на эту таблицу при SESSION_DRIVER=database; user_id nullable, чтобы хранить и гостевые сессии.
         Schema::create('sessions', function (Blueprint $table) {
             $table->string('id')->primary();
             $table->foreignId('user_id')->nullable()->index();

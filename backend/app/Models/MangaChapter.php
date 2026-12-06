@@ -17,11 +17,13 @@ class MangaChapter extends Model
     // В БД номер хранится DECIMAL(10,3); наружу его следует отдавать через display_number, чтобы не показывать лишние нули.
     protected $fillable = ['manga_title_id', 'number', 'name', 'is_published', 'published_at'];
 
+    /** API-facing accessor: chapter number уже очищен от незначащих десятичных нулей. */
     public function getDisplayNumberAttribute(): string
     {
         return self::formatNumber($this->number);
     }
 
+    /** Нормализует DECIMAL из MySQL; это форматирование строки, а не арифметика с номером главы. */
     public static function formatNumber(string|int|float|null $value): string
     {
         if ($value === null || $value === '') {

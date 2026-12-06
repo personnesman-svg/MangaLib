@@ -17,13 +17,12 @@ use Illuminate\Support\Str;
 class UserFactory extends Factory
 {
     /**
-     * The current password being used by the factory.
+     * Кеширует вычисленный password hash между созданными фабрикой пользователями: Hash::make дорогой и не нужен на каждом тестовом объекте.
      */
     protected static ?string $password;
 
     /**
-     * Define the model's default state.
-     *
+     * Возвращает безопасную базовую запись пользователя для тестов; роль не задаётся фабрикой и остаётся default=user из миграции.
      * @return array<string, mixed>
      */
     public function definition(): array
@@ -37,9 +36,7 @@ class UserFactory extends Factory
         ];
     }
 
-    /**
-     * Indicate that the model's email address should be unverified.
-     */
+    /** Изменяет только email_verified_at; используется тестами сценариев, где подтверждение почты ещё не получено. */
     public function unverified(): static
     {
         return $this->state(fn (array $attributes) => [

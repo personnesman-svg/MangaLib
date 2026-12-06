@@ -11,7 +11,8 @@ use Illuminate\Support\Facades\Schema;
 return new class extends Migration
 {
     /**
-     * Run the migrations.
+     * Создаёт стандартные таблицы Laravel Queue: jobs, job_batches и failed_jobs.
+     * Поля времени здесь integer epoch и используются worker инфраструктурой Laravel.
      */
     public function up(): void
     {
@@ -38,6 +39,7 @@ return new class extends Migration
             $table->integer('finished_at')->nullable();
         });
 
+        // Уникальный UUID позволяет однозначно идентифицировать неудачную задачу при retry/forget/inspect операциях.
         Schema::create('failed_jobs', function (Blueprint $table) {
             $table->id();
             $table->string('uuid')->unique();

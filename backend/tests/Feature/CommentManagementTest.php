@@ -1,4 +1,7 @@
 <?php
+/**
+ * Проверяет публичную видимость комментариев, ownership edit/delete, выставление edited_at, административные фильтры и hide/show, а также физический cascade delete ответов при удалении родительского комментария.
+ */
 
 namespace Tests\Feature;
 

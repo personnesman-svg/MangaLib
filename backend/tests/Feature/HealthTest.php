@@ -1,7 +1,7 @@
 <?php
 /**
- * Назначение: минимальный интеграционный тест Laravel и API health endpoints.
- * Проверяет, что HTTP entry point, bootstrap и файл routes/api.php подключены.
+ * Проверяет доступность HTTP entry point Laravel и публичного health API.
+ * Endpoint должен быть минимальным и не раскрывать внутреннюю конфигурацию приложения.
  */
 
 namespace Tests\Feature;

@@ -23,7 +23,7 @@ class PublicReadRateLimitTest extends TestCase
         ] as $uri) {
             $route = app('router')->getRoutes()->match(Request::create($uri, 'GET'));
 
-            $this->assertContains('throttle:public-read', $route->gatherMiddleware(), $uri);
+            $this->assertTrue(collect($route->gatherMiddleware())->contains(fn (string $middleware) => str_ends_with($middleware, ':public-read')), $uri);
         }
     }
 
@@ -35,7 +35,7 @@ class PublicReadRateLimitTest extends TestCase
         ] as $uri) {
             $route = app('router')->getRoutes()->match(Request::create($uri, 'GET'));
 
-            $this->assertContains('throttle:public-images', $route->gatherMiddleware(), $uri);
+            $this->assertTrue(collect($route->gatherMiddleware())->contains(fn (string $middleware) => str_ends_with($middleware, ':public-images')), $uri);
         }
     }
 

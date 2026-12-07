@@ -56,7 +56,7 @@ RUN set -eux; \
         'opcache.max_accelerated_files=20000' \
         'opcache.validate_timestamps=0' \
         > /usr/local/etc/php/conf.d/manga.ini; \
-    printf '%s\n' '[www]' 'request_terminate_timeout=600' > /usr/local/etc/php-fpm.d/zz-manga.conf
+    printf '%s\n' '[www]' 'pm=ondemand' 'pm.max_children=2' 'pm.process_idle_timeout=10s' 'pm.max_requests=500' 'request_terminate_timeout=600' > /usr/local/etc/php-fpm.d/zz-manga.conf
 
 WORKDIR /var/www/html
 COPY --from=vendor /app /var/www/html/

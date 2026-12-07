@@ -119,14 +119,33 @@ class TitleMetadataTest extends TestCase
 
         $response = $this->actingAs($user)->getJson('/api/library')->assertOk();
 
-        $this->assertCount(2, $response->json('bookmarks'));
-        $bookmarkIds = collect($response->json('bookmarks'))->pluck('id')->sort()->values()->all();
+        $this->assertCount(2, $response->json('bookmarks.data'));
+        $bookmarkIds = collect($response->json('bookmarks.data'))->pluck('id')->sort()->values()->all();
         $this->assertSame(
             collect([$visibleTitle->id, $visibleWithDraftChapter->id])->sort()->values()->all(),
             $bookmarkIds
         );
         $this->assertCount(1, $response->json('history'));
         $this->assertSame($visibleTitle->id, $response->json('history.0.title.id'));
+    }
+
+    public function test_library_bookmarks_are_paginated(): void
+    {
+        $user = User::factory()->create();
+
+        foreach (range(1, 31) as $index) {
+            $title = $this->makeTitle('library-pagination-' . $index, true);
+            $user->bookmarks()->attach($title->id);
+        }
+
+        $firstPage = $this->actingAs($user)->getJson('/api/library?page=1')->assertOk();
+        $firstPage->assertJsonPath('bookmarks.total', 31);
+        $firstPage->assertJsonPath('bookmarks.per_page', 30);
+        $this->assertCount(30, $firstPage->json('bookmarks.data'));
+
+        $secondPage = $this->getJson('/api/library?page=2')->assertOk();
+        $secondPage->assertJsonPath('bookmarks.current_page', 2);
+        $this->assertCount(1, $secondPage->json('bookmarks.data'));
     }
 
     public function test_bookmark_status_endpoint_returns_only_the_requested_title_state(): void

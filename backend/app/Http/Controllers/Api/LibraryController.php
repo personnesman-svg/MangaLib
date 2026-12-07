@@ -9,6 +9,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\MangaTitle;
+use App\Models\MangaChapter;
 use Illuminate\Http\Request;
 
 /** Контроллер личной библиотеки пользователя. */

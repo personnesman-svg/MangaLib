@@ -44,9 +44,21 @@ class ImageStorage
             ]);
         }
 
-        // Проверяем содержимое декодером, а не доверяем только имени файла или клиентскому MIME.
-        $bytes = @file_get_contents($file->getRealPath());
-        $image = is_string($bytes) ? @imagecreatefromstring($bytes) : false;
+        // Для распространённых форматов GD читает файл напрямую с диска: так не создаётся лишняя PHP-копия сжатого файла в памяти.
+        $image = match ($mime) {
+            'image/jpeg' => @imagecreatefromjpeg($file->getRealPath()),
+            'image/png' => @imagecreatefrompng($file->getRealPath()),
+            'image/webp' => function_exists('imagecreatefromwebp')
+                ? @imagecreatefromwebp($file->getRealPath())
+                : false,
+            default => false,
+        };
+
+        // Резервный декодер нужен для AVIF и нестандартных сборок GD; для обычных JPG/PNG/WebP он не запускается.
+        if (!$image instanceof \GdImage) {
+            $bytes = @file_get_contents($file->getRealPath());
+            $image = is_string($bytes) ? @imagecreatefromstring($bytes) : false;
+        }
 
         // AVIF остаётся доступен даже в сборках GD без AVIF-декодера; размер уже проверен выше.
         if (!$image instanceof \GdImage) {

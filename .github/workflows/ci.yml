@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - debug-and-fix
+      - security-performance-audit
   workflow_dispatch:
 
 permissions:

@@ -29,8 +29,8 @@ use Illuminate\Support\Facades\Route;
 // Публичная проверка API: не раскрывает сведения о базе или окружении.
 Route::get('/health', HealthController::class);
 Route::post('/age-confirmation', [AgeConfirmationController::class, 'store'])->middleware('throttle:10,1');
-Route::get('/pages/{page}/image', [ChapterPageImageController::class, 'publicImage'])->name('api.pages.image');
-Route::get('/titles/{title}/cover', [MangaCoverImageController::class, 'publicImage']);
+Route::get('/pages/{page}/image', [ChapterPageImageController::class, 'publicImage'])->middleware('throttle:public-images')->name('api.pages.image');
+Route::get('/titles/{title}/cover', [MangaCoverImageController::class, 'publicImage'])->middleware('throttle:public-images');
 
 // Регистрация и вход открыты; после входа /me, logout и заявки защищены Sanctum cookie-сессией.
 Route::prefix('auth')->group(function () {
@@ -46,12 +46,12 @@ Route::prefix('auth')->group(function () {
 
 // Публичное чтение каталога и читалки: сами контроллеры дополнительно проверяют is_published.
 // GET endpoints остаются read-only; счётчики и прогресс записываются отдельными POST маршрутами.
-Route::get('/genres', [GenreController::class, 'index']);
-Route::get('/titles', [MangaTitleController::class, 'index']);
-Route::get('/titles/{slug}', [MangaTitleController::class, 'show']);
+Route::get('/genres', [GenreController::class, 'index'])->middleware('throttle:public-read');
+Route::get('/titles', [MangaTitleController::class, 'index'])->middleware('throttle:public-read');
+Route::get('/titles/{slug}', [MangaTitleController::class, 'show'])->middleware('throttle:public-read');
 Route::post('/titles/{title}/view', [MangaTitleController::class, 'recordView'])->middleware('throttle:30,1');
-Route::get('/titles/{title}/comments', [CommentController::class, 'index']);
-Route::get('/chapters/{chapter}', [ReaderController::class, 'show']);
+Route::get('/titles/{title}/comments', [CommentController::class, 'index'])->middleware('throttle:public-read');
+Route::get('/chapters/{chapter}', [ReaderController::class, 'show'])->middleware('throttle:public-read');
 
 // Эти маршруты доступны только вошедшим авторам; владение конкретным тайтлом дополнительно проверяет контроллер.
 Route::middleware(['auth:sanctum', 'author'])->prefix('author')->group(function () {

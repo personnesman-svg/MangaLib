@@ -43,5 +43,15 @@ class AppServiceProvider extends ServiceProvider
                 Limit::perDay(3)->by('register-email:' . hash('sha256', $email)),
             ];
         });
+
+        // Публичные JSON endpoints ограничены отдельно от изображений, чтобы обычный просмотр каталога не исчерпывал лимит читалки.
+        RateLimiter::for('public-read', function (Request $request) {
+            return Limit::perMinute(300)->by('public-read-ip:' . $request->ip());
+        });
+
+        // Читалка делает много отдельных запросов страниц; лимит выше, но всё равно ограничивает автоматический массовый скачивающий трафик.
+        RateLimiter::for('public-images', function (Request $request) {
+            return Limit::perMinute(600)->by('public-images-ip:' . $request->ip());
+        });
     }
 }

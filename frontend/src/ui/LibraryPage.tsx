@@ -2,21 +2,24 @@
  * Назначение: Личная библиотека вошедшего пользователя: закладки и история чтения.
  * Сервер скрывает снятые с публикации материалы, поэтому клиент отображает только доступные для чтения записи.
  */
-import { Alert, Empty, Skeleton, Typography } from 'antd';
+import { Alert, Empty, Pagination, Skeleton, Typography } from 'antd';
 import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { api } from '../api/client';
+import { api, type Paginated } from '../api/client';
 
 /** Контракт ответа /library: сохранённые тайтлы и последние записи прогресса чтения. */
+type LibraryBookmark = {
+  id: number;
+  slug: string;
+  name: string;
+  cover_url: string | null;
+  status: string;
+  latest_chapter: string | null;
+};
+
 type LibraryResponse = {
-  bookmarks: {
-    id: number;
-    slug: string;
-    name: string;
-    cover_url: string | null;
-    status: string;
-    latest_chapter: string | null;
-  }[];
+  bookmarks: Paginated<LibraryBookmark>;
   history: {
     title: { id: number; slug: string; name: string; cover_url: string | null };
     chapter: { id: number; number: string } | null;
@@ -27,11 +30,12 @@ type LibraryResponse = {
 
 /** Загружает библиотеку текущей сессии и показывает ссылки на закладки и продолжение чтения. */
 export function LibraryPage() {
-  // Один ответ содержит обе секции; ключ cache разделяет приватную библиотеку и публичный каталог.
+  const [page, setPage] = useState(1);
+  // Один ответ содержит текущую страницу закладок и последние записи истории; ключ cache разделяет приватную библиотеку и публичный каталог.
   // После смены сессии этот запрос инвалидируется отдельно, а видимость снятых с публикации записей решает backend.
   const { data, isLoading, isError } = useQuery({
-    queryKey: ['library'],
-    queryFn: async () => (await api.get<LibraryResponse>('/library')).data,
+    queryKey: ['library', page],
+    queryFn: async () => (await api.get<LibraryResponse>('/library', { params: { page } })).data,
   });
 
   if (isLoading) {
@@ -56,9 +60,9 @@ export function LibraryPage() {
           Закладки и история чтения хранятся в твоём аккаунте.
         </Typography.Paragraph>
 
-        {data.bookmarks.length > 0 ? (
+        {data.bookmarks.data.length > 0 ? (
           <div className="manga-grid">
-            {data.bookmarks.map((item) => (
+            {data.bookmarks.data.map((item) => (
               <Link className="manga-card" to={`/title/${item.slug}`} key={item.id}>
                 <div className="cover-frame">
                   {item.cover_url ? (
@@ -76,6 +80,15 @@ export function LibraryPage() {
           </div>
         ) : (
           <Empty description="Закладок пока нет." />
+        )}
+        {data.bookmarks.total > data.bookmarks.per_page && (
+          <Pagination
+            current={page}
+            pageSize={data.bookmarks.per_page}
+            total={data.bookmarks.total}
+            showSizeChanger={false}
+            onChange={setPage}
+          />
         )}
       </section>
 

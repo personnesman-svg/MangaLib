@@ -21,7 +21,23 @@ class LibraryController extends Controller
     {
         $user = $request->user();
         // Скрываем из библиотеки и истории любой контент, который сейчас снят с публикации; история не должна обходить публичные правила каталога.
-        $bookmarks = $user->bookmarks()->where('is_published', true)->with('genres:id,name,slug')->withMax(['chapters as latest_chapter_number' => fn ($query) => $query->where('is_published', true)], 'number')->orderByDesc('manga_titles.updated_at')->get();
+        $bookmarks = $user->bookmarks()
+            ->where('is_published', true)
+            // Для библиотеки нужен только последний номер главы; жанры здесь не используются.
+            ->withMax(['chapters as latest_chapter_number' => fn ($query) => $query->where('is_published', true)], 'number')
+            ->orderByDesc('manga_titles.updated_at')
+            ->orderByDesc('manga_titles.id')
+            ->paginate(30)
+            ->through(fn (MangaTitle $title) => [
+                'id' => $title->id,
+                'slug' => $title->slug,
+                'name' => $title->name,
+                'cover_url' => $title->cover_path ? '/api/titles/' . $title->id . '/cover' : null,
+                'status' => $title->status,
+                'latest_chapter' => $title->latest_chapter_number !== null
+                    ? MangaChapter::formatNumber($title->latest_chapter_number)
+                    : null,
+            ]);
         $history = $user->readingProgress()->whereHas('title', fn ($query) => $query->where('is_published', true))->whereHas('chapter', fn ($query) => $query->where('is_published', true))->with(['title:id,slug,name,cover_path,status', 'chapter:id,number,name'])->orderByDesc('last_read_at')->limit(100)->get()->map(fn ($progress) => [
             'title' => [
                 'id' => $progress->title->id, 'slug' => $progress->title->slug, 'name' => $progress->title->name,
@@ -32,11 +48,7 @@ class LibraryController extends Controller
             'last_read_at' => $progress->last_read_at?->toISOString(),
         ]);
         return response()->json([
-            'bookmarks' => $bookmarks->map(fn ($title) => [
-                'id' => $title->id, 'slug' => $title->slug, 'name' => $title->name,
-                'cover_url' => $title->cover_path ? '/api/titles/' . $title->id . '/cover' : null,
-                'status' => $title->status, 'latest_chapter' => $title->latest_chapter_number !== null ? \App\Models\MangaChapter::formatNumber($title->latest_chapter_number) : null,
-            ]),
+            'bookmarks' => $bookmarks,
             'history' => $history,
         ]);
     }

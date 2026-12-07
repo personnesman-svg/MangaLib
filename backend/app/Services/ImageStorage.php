@@ -55,7 +55,7 @@ class ImageStorage
         };
 
         // Резервный декодер нужен для AVIF и нестандартных сборок GD; для обычных JPG/PNG/WebP он не запускается.
-        if (!$image instanceof \\GdImage) {
+        if (!$image instanceof \GdImage) {
             $bytes = @file_get_contents($file->getRealPath());
             $image = is_string($bytes) ? @imagecreatefromstring($bytes) : false;
         }

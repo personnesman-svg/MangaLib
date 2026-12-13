@@ -35,4 +35,24 @@ class CommentController extends Controller
         ]);
         return response()->json(['data' => $comment->load('user:id,name')], 201);
     }
+
+    public function update(Request $request, Comment $comment)
+    {
+        abort_if((int) $comment->user_id !== (int) $request->user()->id, 403, 'Нет прав на редактирование.');
+        $data = $request->validate([
+            'content' => ['required', 'string', 'min:1', 'max:3000'],
+        ]);
+        $comment->content = trim($data['content']);
+        $comment->save();
+
+        return response()->json(['data' => $comment->load('user:id,name')]);
+    }
+
+    public function destroy(Request $request, Comment $comment)
+    {
+        abort_if((int) $comment->user_id !== (int) $request->user()->id, 403, 'Нет прав на удаление.');
+        $comment->delete();
+
+        return response()->noContent();
+    }
 }

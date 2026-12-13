@@ -50,6 +50,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::delete('/library/bookmarks/{title}', [LibraryController::class, 'removeBookmark']);
     Route::post('/reader/progress', [ReaderController::class, 'progress']);
     Route::post('/titles/{title}/comments', [CommentController::class, 'store'])->middleware('throttle:10,1');
+    Route::match(['put', 'patch', 'post'], '/comments/{comment}', [CommentController::class, 'update']);
+    Route::delete('/comments/{comment}', [CommentController::class, 'destroy']); 
 
     Route::prefix('admin')->middleware('admin')->group(function () {
         Route::get('/author-applications', [AdminAuthorApplicationController::class, 'index']);

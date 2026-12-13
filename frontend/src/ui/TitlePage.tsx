@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Alert, Button, Descriptions, Empty, Form, Input, Skeleton, Tag, Typography, message, Space } from 'antd';
-import { ArrowLeftOutlined, HeartOutlined, EyeOutlined, SendOutlined } from '@ant-design/icons';
+import { ArrowLeftOutlined, HeartOutlined, EyeOutlined, SendOutlined, EditOutlined } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
 import { api, getTitle } from '../api/client';
@@ -15,6 +15,7 @@ export function TitlePage() {
   const client = useQueryClient();
   const [commentError, setCommentError] = useState('');
   const [replyTo, setReplyTo] = useState<CommentItem | null>(null);
+  const [editingComment, setEditingComment] = useState<CommentItem | null>(null);
   const [form] = Form.useForm();
   const { data, isLoading, isError } = useQuery({ queryKey: ['title', slug], queryFn: () => getTitle(slug) });
   const library = useQuery({
@@ -24,7 +25,22 @@ export function TitlePage() {
   const isBookmarked = !!data && !!library.data?.bookmarks.some((item) => item.id === data.id);
   const comments = useQuery({ queryKey: ['comments', data?.id], enabled: !!data?.id, queryFn: async () => (await api.get<{ data: { data: CommentItem[] } }>(`/titles/${data!.id}/comments`)).data.data.data });
   const bookmark = useMutation({ mutationFn: async () => { await csrf(); return isBookmarked ? api.delete(`/library/bookmarks/${data?.id}`) : api.post(`/library/bookmarks/${data?.id}`); }, onSuccess: async () => { message.success(isBookmarked ? 'Удалено из библиотеки.' : 'Добавлено в библиотеку.'); await client.invalidateQueries({ queryKey: ['library'] }); }, onError: (e) => message.error(axios.isAxiosError(e) ? e.response?.data?.message ?? 'Не удалось добавить закладку.' : 'Не удалось добавить закладку.') });
-  const postComment = useMutation({ mutationFn: async (values: { content: string; parent_id?: number }) => { await csrf(); return api.post(`/titles/${data?.id}/comments`, values); }, onSuccess: async () => { form.resetFields(); setReplyTo(null); setCommentError(''); await client.invalidateQueries({ queryKey: ['comments', data?.id] }); message.success('Комментарий добавлен.'); }, onError: (e) => setCommentError(axios.isAxiosError(e) ? Object.values((e.response?.data?.errors ?? {}) as Record<string, string[]>).flat().join(' ') || e.response?.data?.message || 'Не удалось отправить комментарий.' : 'Не удалось отправить комментарий.') });
+  const postComment = useMutation({
+    mutationFn: async (values: { content: string; parent_id?: number }) => {
+      await csrf();
+      return editingComment ? api.put(`/comments/${editingComment.id}`, { content: values.content }) : api.post(`/titles/${data?.id}/comments`, values);
+    },
+    onSuccess: async () => {
+      const wasEditing = !!editingComment;
+      form.resetFields();
+      setReplyTo(null);
+      setEditingComment(null);
+      setCommentError('');
+      await client.invalidateQueries({ queryKey: ['comments', data?.id] });
+      message.success(wasEditing ? 'Комментарий обновлён.' : 'Комментарий добавлен.');
+    },
+    onError: (e) => setCommentError(axios.isAxiosError(e) ? Object.values((e.response?.data?.errors ?? {}) as Record<string, string[]>).flat().join(' ') || e.response?.data?.message || 'Не удалось отправить комментарий.' : 'Не удалось отправить комментарий.'),
+  });
   if (isLoading) return <Skeleton active />;
   if (isError || !data) return <Alert type="error" message="Не удалось загрузить тайтл" showIcon />;
   return <div className="page-stack">
@@ -54,14 +70,15 @@ export function TitlePage() {
     <section className="comments-section"><Typography.Title level={2}>Комментарии</Typography.Title>
       {user ? <Form form={form} layout="vertical" onFinish={(values) => postComment.mutate({ ...values, ...(replyTo ? { parent_id: replyTo.id } : {}) })}>
         {replyTo && <Alert type="info" message={`Ответ для ${replyTo.user.name}`} action={<Button size="small" type="link" onClick={() => setReplyTo(null)}>Отменить</Button>} className="modal-alert" />}
+        {editingComment && <Alert type="info" message="Редактирование комментария" action={<Button size="small" type="link" onClick={() => { setEditingComment(null); form.resetFields(); }}>Отменить</Button>} className="modal-alert" />}
         <Form.Item name="content" rules={[{ required: true, whitespace: true, max: 3000, message: 'Напиши комментарий до 3000 символов.' }]}><Input.TextArea rows={3} maxLength={3000} showCount placeholder="Поделись впечатлениями о тайтле…" /></Form.Item>
         {commentError && <Alert type="error" message={commentError} className="modal-alert" />}
-        <Button type="primary" htmlType="submit" icon={<SendOutlined />} loading={postComment.isPending}>{replyTo ? 'Ответить' : 'Отправить'}</Button>
+        <Button type="primary" htmlType="submit" icon={<SendOutlined />} loading={postComment.isPending}>{editingComment ? 'Сохранить' : replyTo ? 'Ответить' : 'Отправить'}</Button>
       </Form> : <Alert type="info" message="Войди в аккаунт, чтобы оставлять комментарии." />}
       {comments.isLoading ? <Skeleton active /> : comments.data?.length ? comments.data.map((comment) => <div className="comment-item" key={comment.id}>
         <strong>{comment.user.name}</strong><Typography.Paragraph>{comment.content}</Typography.Paragraph>
-        <Space><Typography.Text type="secondary">{new Date(comment.created_at).toLocaleString()}</Typography.Text>{user && <Button size="small" type="link" onClick={() => setReplyTo(comment)}>Ответить</Button>}</Space>
-        {comment.replies?.map((reply) => <div className="comment-reply" key={reply.id}><strong>{reply.user.name}</strong><Typography.Paragraph>{reply.content}</Typography.Paragraph><Typography.Text type="secondary">{new Date(reply.created_at).toLocaleString()}</Typography.Text></div>)}
+        <Space><Typography.Text type="secondary">{new Date(comment.created_at).toLocaleString()}</Typography.Text>{user && <Button size="small" type="link" onClick={() => { setEditingComment(null); setReplyTo(comment); }}>Ответить</Button>}{user?.id === comment.user.id && <Button type="text" size="small" icon={<EditOutlined />} onClick={() => { setReplyTo(null); setEditingComment(comment); form.setFieldsValue({ content: comment.content }); }} />}</Space>
+        {comment.replies?.map((reply) => <div className="comment-reply" key={reply.id}><strong>{reply.user.name}</strong><Typography.Paragraph>{reply.content}</Typography.Paragraph><Space><Typography.Text type="secondary">{new Date(reply.created_at).toLocaleString()}</Typography.Text>{user?.id === reply.user.id && <Button type="text" size="small" icon={<EditOutlined />} onClick={() => { setReplyTo(null); setEditingComment(reply); form.setFieldsValue({ content: reply.content }); }} />}</Space></div>)}
       </div>) : <Empty description="Комментариев пока нет." />}
     </section>
   </div>;
